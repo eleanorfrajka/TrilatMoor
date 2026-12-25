@@ -73,7 +73,7 @@ def query_depth_at_position(netcdf_path: str, lat: float, lon: float) -> float |
         # depth/bathymetry: positive-down. Non-positive = land or invalid.
         return float(value) if value > 0 else None
 
-    except (KeyError, OSError, ValueError):
+    except Exception:  # noqa: BLE001  # any failed lookup gives None, as documented
         return None
 
 
@@ -1145,7 +1145,7 @@ def plot_multiple_solutions(
                         linewidths=1.0,
                     )
                     ax.clabel(cs, inline=True, fontsize=9, fmt="%0.0fm")
-        except (OSError, ValueError) as e:
+        except (IndexError, OSError, TypeError, ValueError) as e:
             print(f"Could not load bathymetry: {e}")
 
     # Load and plot ship track if available
@@ -1358,7 +1358,7 @@ def plot_survey_grid(
                         linewidths=1.0,
                     )
                     ax_main.clabel(cs, inline=True, fontsize=9, fmt="%0.0fm")
-        except (OSError, ValueError) as e:
+        except (IndexError, OSError, TypeError, ValueError) as e:
             print(f"Could not load bathymetry: {e}")
 
     for i, (loc_name, triang_data, solution) in enumerate(solutions):

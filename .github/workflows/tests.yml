@@ -61,4 +61,4 @@ jobs:
     - name: Test with pytest and the coverage floor
       if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' }}
       run: |
-        pytest --cov=trilatmoor --cov-report=term-missing --cov-fail-under=92
+        pytest --cov=trilatmoor --cov-report=term-missing --cov-fail-under=93

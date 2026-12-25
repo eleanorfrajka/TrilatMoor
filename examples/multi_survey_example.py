@@ -80,7 +80,7 @@ def main() -> None:
         try:
             triang_data, solution = process_survey_file(file_path)
             solutions.append((triang_data["loc_name"], triang_data, solution))
-        except (KeyError, OSError, ValueError) as e:
+        except (IndexError, KeyError, OSError, ValueError) as e:
             print(f"Error processing {file_path}: {e}")
 
     if solutions:

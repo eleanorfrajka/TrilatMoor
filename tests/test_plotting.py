@@ -42,6 +42,15 @@ def test_query_depth_on_land_or_missing_file(tmp_path):
     assert query_depth_at_position(str(tmp_path / "absent.nc"), 65.0, -30.0) is None
 
 
+def test_query_depth_with_a_repeated_latitude(tmp_path):
+    path = tmp_path / "repeated.nc"
+    xr.Dataset(
+        {"elevation": (("lat", "lon"), np.full((3, 2), -900.0))},
+        coords={"lat": [65.0, 65.0, 66.0], "lon": [-30.0, -29.0]},
+    ).to_netcdf(path)
+    assert query_depth_at_position(str(path), 65.0, -30.0) is None
+
+
 @pytest.mark.parametrize("descending", [False, True])
 def test_load_bathymetry_region(descending, bathymetry_path, tmp_path):
     if descending:

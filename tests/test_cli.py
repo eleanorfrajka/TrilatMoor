@@ -2,7 +2,9 @@
 
 import sys
 
+import numpy as np
 import pytest
+import xarray as xr
 
 from trilatmoor import cli
 
@@ -76,6 +78,43 @@ def test_several_surveys(run_cli, survey_path, tmp_path):
     assert "Processed 2 surveys" in summary
     assert "65°35.39'N, 29°27.74'W" in summary
     assert "SIM1" in summary
+
+
+@pytest.mark.parametrize("time", [None, [0.0, 1.0]], ids=["not netCDF", "numeric time"])
+def test_unreadable_ship_track_is_left_out(
+    time, run_cli, survey_path, tmp_path, capsys
+):
+    track, out = tmp_path / "bad.nc", tmp_path / "out"
+    if time is None:
+        track.write_text("not a netCDF file")
+    else:
+        position = {"lat": ("time", [30.0, 30.1]), "lon": ("time", [-40.0, -40.1])}
+        xr.Dataset(position, coords={"time": time}).to_netcdf(track)
+    survey = survey_path("SIM1")
+    assert run_cli("-c", survey, "-o", out, "--ship-track", track) == 0
+    assert "Failed to load ship track" in capsys.readouterr().out
+    assert run_cli("--multi", survey, "-o", out, "--ship-track", track) == 0
+    assert "Could not load ship track" in capsys.readouterr().out
+    assert (out / "SIM1.png").exists()
+    assert (out / "multi_survey.png").exists()
+
+
+@pytest.mark.parametrize("dims", [None, ("time", "lat", "lon")])
+def test_unreadable_bathymetry_is_left_out(
+    dims, run_cli, survey_path, tmp_path, capsys
+):
+    path, out = tmp_path / "GEBCO_2025.nc", tmp_path / "out"
+    if dims is None:
+        path.write_text("not a netCDF file")
+    else:
+        xr.Dataset(
+            {"elevation": (dims, np.full((1, 3, 3), -2000.0))},
+            coords={"lat": [29.0, 30.0, 31.0], "lon": [-41.0, -40.0, -39.0]},
+        ).to_netcdf(path)
+    code = run_cli("--multi", survey_path("SIM1"), "-o", out, "--bathy-dir", tmp_path)
+    assert code == 0
+    assert capsys.readouterr().out.count("Could not load bathymetry") == 2
+    assert (out / "multi_survey_grid.png").exists()
 
 
 def test_failures_exit_with_one(run_cli, tmp_path, capsys):
