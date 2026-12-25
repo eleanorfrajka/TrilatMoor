@@ -254,16 +254,17 @@ pytest
 Survey data files should contain:
 
 ```
-Release_height (m): 15
+Release_height (m): 5
 Transducer_depth (m): 10
-Water_depth_anchor_launch (m): 880
-Loc_name: FC1
-Sound_speed (m/s): 1500
+Water_depth_anchor_launch (m): 2000
+Loc_name: SIM1
+Sound_speed (m/s): 1503
 
 # Date (yyyy/mm/dd HH:MM:SS) Range Position (Lat / Lon)
-2023/10/09 20:39:38 0      48 32.747 -44 -59.991
-2023/10/09 20:51:07 1434   48 33.298 -44 -59.956
-2023/10/09 20:00:00 2971   48 25.000 -45 -00.287
+2030/01/01 12:00:00 0      30 00.021 -39 -59.910
+2030/01/01 12:20:00 2229   30 00.415 -39 -59.600
+2030/01/01 12:40:00 2275   29 59.425 -39 -59.823
+2030/01/01 13:00:00 2206   30 00.089 -40 -00.582
 ```
 
 **Format:**

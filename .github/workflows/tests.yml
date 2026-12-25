@@ -7,6 +7,10 @@ on:
     paths:
       - '**.py'
       - '**.ipynb'
+      - 'tests/**'
+      - 'pyproject.toml'
+      - 'requirements*.txt'
+      - '.github/workflows/tests.yml'
 
 jobs:
   job_mytests:
@@ -34,5 +38,11 @@ jobs:
         python -m pip install -e . --no-deps --force-reinstall
 
     - name: Test with pytest
+      if: ${{ !(matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12') }}
       run: |
         pytest
+
+    - name: Test with pytest and the coverage floor
+      if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' }}
+      run: |
+        pytest --cov=trilatmoor --cov-report=term-missing --cov-fail-under=92

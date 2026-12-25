@@ -18,7 +18,7 @@ from trilatmoor import (
 )
 
 # --- Paths: edit these to point to your files ---
-SURVEY_FILE = "data/GB3LZ_triangulation.txt"
+SURVEY_FILE = "data/SIM1_triangulation.txt"
 SHIP_TRACK_FILE = "data/ship_track.nc"
 OUTPUT_FIGURE = "figs/trilateration_with_track.png"
 # ------------------------------------------------
