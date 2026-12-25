@@ -8,22 +8,22 @@ Usage:
 """
 
 import argparse
-import sys
 import os
-from typing import List, Optional
+import sys
 from datetime import timedelta
+
 import matplotlib
 
 matplotlib.use("Agg")  # Use non-interactive backend for CLI
 import matplotlib.pyplot as plt
 
 from . import (
-    process_survey_file,
-    plot_trilateration_survey,
-    plot_multiple_surveys,
-    plot_survey_grid,
     dec2deg,
     load_ship_track_netcdf,
+    plot_multiple_surveys,
+    plot_survey_grid,
+    plot_trilateration_survey,
+    process_survey_file,
     query_depth_at_position,
 )
 from .plotting import extract_survey_time_range
@@ -39,7 +39,7 @@ def write_anchor_position_file(
     loc_name: str,
     triang_data: dict,
     solution: dict,
-    gebco_depth: Optional[float] = None,
+    gebco_depth: float | None = None,
 ):
     """Write anchor position results to a text file."""
     lat = solution["anchor_lat"]
@@ -101,7 +101,7 @@ _BATHY_PATTERNS = {
 }
 
 
-def _resolve_bathy(bathy_dir: str, bathy_source: str = "auto") -> Optional[str]:
+def _resolve_bathy(bathy_dir: str, bathy_source: str = "auto") -> str | None:
     """Resolve a bathymetry NetCDF file from a directory and source name.
 
     Parameters
@@ -136,13 +136,13 @@ def _resolve_bathy(bathy_dir: str, bathy_source: str = "auto") -> Optional[str]:
 def process_single_survey(
     input_file: str,
     output_dir: str = ".",
-    output_name: Optional[str] = None,
-    sound_speed: Optional[float] = None,
-    bathy_dir: Optional[str] = None,
-    ship_track_path: Optional[str] = None,
-    time_interval_hr: Optional[List[float]] = None,
+    output_name: str | None = None,
+    sound_speed: float | None = None,
+    bathy_dir: str | None = None,
+    ship_track_path: str | None = None,
+    time_interval_hr: list[float] | None = None,
     format: str = "all",
-    figsize: Optional[List[float]] = None,
+    figsize: list[float] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
 ):
@@ -280,23 +280,23 @@ def process_single_survey(
 def _quality_label(rms: float) -> str:
     if rms < 10:
         return "Excellent"
-    elif rms < 50:
+    if rms < 50:
         return "Good"
-    elif rms < 100:
+    if rms < 100:
         return "Fair"
     return "Poor"
 
 
 def process_multiple_surveys(
-    input_files: List[str],
+    input_files: list[str],
     output_dir: str = ".",
-    output_name: Optional[str] = None,
-    sound_speed: Optional[float] = None,
-    bathy_dir: Optional[str] = None,
-    ship_track_path: Optional[str] = None,
-    time_interval_hr: Optional[List[float]] = None,
+    output_name: str | None = None,
+    sound_speed: float | None = None,
+    bathy_dir: str | None = None,
+    ship_track_path: str | None = None,
+    time_interval_hr: list[float] | None = None,
     format: str = "all",
-    figsize: Optional[List[float]] = None,
+    figsize: list[float] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
 ):

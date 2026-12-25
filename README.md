@@ -37,7 +37,9 @@ import trilatmoor
 
 # Process single survey file
 triang_data, solution = trilatmoor.process_survey_file("survey.txt")
-print(f"Anchor position: {solution['anchor_lat']:.6f}°N, {solution['anchor_lon']:.6f}°W")
+print(
+    f"Anchor position: {solution['anchor_lat']:.6f}°N, {solution['anchor_lon']:.6f}°W"
+)
 
 # Plot multiple surveys
 fig, results = trilatmoor.plot_multiple_surveys(["survey1.txt", "survey2.txt"])
@@ -121,7 +123,7 @@ import trilatmoor
 triang_data, solution = trilatmoor.process_survey_file("survey.txt", sound_speed=1500)
 
 # Manual processing
-params, raw_data = trilatmoor.parse_survey_file("survey.txt") 
+params, raw_data = trilatmoor.parse_survey_file("survey.txt")
 solution = trilatmoor.solve_anchor_position(triang_data, true_sound_speed=1500)
 ```
 
@@ -145,12 +147,13 @@ ship_track = trilatmoor.load_ship_track_netcdf("ship_data.nc", subsample_minutes
 
 # Load ship track with time filtering
 from datetime import datetime, timedelta
+
 survey_time = datetime(2026, 5, 6, 17, 0)  # Survey time
 start_time = survey_time - timedelta(hours=12)
 end_time = survey_time + timedelta(hours=12)
-ship_track = trilatmoor.load_ship_track_netcdf("ship_data.nc", 
-                                              time_start=start_time, 
-                                              time_end=end_time)
+ship_track = trilatmoor.load_ship_track_netcdf(
+    "ship_data.nc", time_start=start_time, time_end=end_time
+)
 
 # Plot with ship track
 fig = trilatmoor.plot_trilateration_survey(triang_data, solution, ship_track=ship_track)
@@ -175,10 +178,7 @@ ship_track = trilatmoor.load_ship_track_netcdf("ship_data.nc", subsample_minutes
 
 # Create plot with bathymetry and ship track
 fig = trilatmoor.plot_trilateration_survey(
-    triang_data, 
-    solution, 
-    ship_track=ship_track,
-    bathymetry="bathymetry/GEBCO_2025.nc"
+    triang_data, solution, ship_track=ship_track, bathymetry="bathymetry/GEBCO_2025.nc"
 )
 plt.show()
 ```
@@ -188,7 +188,7 @@ plt.show()
 # Step 1: Parse survey file
 params, raw_data = trilatmoor.parse_survey_file("survey.txt")
 
-# Step 2: Process into trilateration format  
+# Step 2: Process into trilateration format
 triang_data, solution = trilatmoor.process_survey_file("survey.txt")
 
 # Step 3: Plot results
@@ -198,7 +198,7 @@ fig = trilatmoor.plot_trilateration_survey(triang_data, solution)
 all_results = []
 for file in survey_files:
     data, sol = trilatmoor.process_survey_file(file)
-    all_results.append((data['loc_name'], data, sol))
+    all_results.append((data["loc_name"], data, sol))
 
 fig = trilatmoor.plot_multiple_solutions(all_results)
 ```
@@ -292,8 +292,7 @@ trilatmoor -c survey.txt -o results --bathy-dir bathymetry --bathy-source gebco2
 **API usage:**
 ```python
 fig = trilatmoor.plot_trilateration_survey(
-    triang_data, solution, 
-    bathymetry="bathymetry/GEBCO_2025.nc"
+    triang_data, solution, bathymetry="bathymetry/GEBCO_2025.nc"
 )
 ```
 

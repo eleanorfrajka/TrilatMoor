@@ -10,12 +10,14 @@ Based on the MATLAB run_anchors.m workflow.
 """
 
 import sys
+
 import matplotlib.pyplot as plt
+
 from trilatmoor import (
-    parse_triangulation_file,
-    solve_anchor_position,
     dec2deg,
+    parse_triangulation_file,
     plot_trilateration_survey,
+    solve_anchor_position,
 )
 
 

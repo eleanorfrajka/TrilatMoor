@@ -4,9 +4,8 @@ Based on MATLAB solve_anchor.m using least-squares solution.
 """
 
 import numpy as np
-from typing import Tuple, List
 
-from .utilities import vincenty_distance, sound_speed_correction, horizontal_range
+from .utilities import horizontal_range, sound_speed_correction, vincenty_distance
 
 
 def solve_anchor_position(
@@ -105,8 +104,8 @@ def solve_anchor_position(
 
 
 def _solve_trilateration(
-    positions: List[Tuple[float, float]], ranges: List[float], lon0: float, lat0: float
-) -> Tuple[float, float]:
+    positions: list[tuple[float, float]], ranges: list[float], lon0: float, lat0: float
+) -> tuple[float, float]:
     """Solve trilateration using least squares approach.
 
     Based on MATLAB solve_anchor.m algorithm.
@@ -184,8 +183,8 @@ def _solve_trilateration(
 
 
 def _calculate_residuals(
-    positions: List[Tuple[float, float]],
-    ranges: List[float],
+    positions: list[tuple[float, float]],
+    ranges: list[float],
     anchor_lon: float,
     anchor_lat: float,
 ) -> np.ndarray:

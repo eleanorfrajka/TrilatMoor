@@ -3,8 +3,9 @@
 Based on MATLAB m_map functions using Vincenty's algorithms for high accuracy.
 """
 
-import numpy as np
 import math
+
+import numpy as np
 
 # WGS84 ellipsoid parameters
 WGS84_A = 6378137.0  # Semi-major axis (meters)
@@ -53,7 +54,7 @@ def vincenty_distance(lon1, lat1, lon2, lat2):
 
     # Longitude difference (shortest path)
     L = abs((lon2 % 360) - (lon1 % 360)) * math.pi / 180
-    if L > math.pi:
+    if math.pi < L:
         L = 2 * math.pi - L
 
     lambda_val = L

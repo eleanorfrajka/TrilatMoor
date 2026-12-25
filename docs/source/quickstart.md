@@ -88,7 +88,7 @@ import matplotlib.pyplot as plt
 fig = trilatmoor.plot_trilateration_survey(
     triang_data,
     solution,
-    bathymetry="/data/GEBCO_2025.nc",   # optional
+    bathymetry="/data/GEBCO_2025.nc",  # optional
     figsize=(8, 6),
 )
 plt.savefig("survey.png", dpi=300, bbox_inches="tight")
@@ -119,5 +119,5 @@ fig, results = trilatmoor.plot_multiple_surveys(files)
 from trilatmoor import parse_triangulation_file, solve_anchor_position
 
 triang_data = parse_triangulation_file("survey.txt")
-solution     = solve_anchor_position(triang_data, true_sound_speed=1500)
+solution = solve_anchor_position(triang_data, true_sound_speed=1500)
 ```

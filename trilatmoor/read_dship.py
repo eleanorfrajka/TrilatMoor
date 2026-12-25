@@ -5,7 +5,8 @@ Based on MATLAB f_parse_triangl.m for reading triangulation files.
 
 import re
 from datetime import datetime
-from typing import List, Dict, Any
+from typing import Any
+
 import numpy as np
 
 
@@ -55,7 +56,7 @@ def parse_triangulation_file(filename: str) -> dict:
     latitudes = []
     longitudes = []
 
-    with open(filename, "r") as f:
+    with open(filename) as f:
         lines = f.readlines()
 
     # Parse header section
@@ -163,8 +164,8 @@ def parse_triangulation_file(filename: str) -> dict:
 
 
 def interpolate_ship_position(
-    ship_track: Dict[str, Any], target_times: List[datetime]
-) -> List[tuple]:
+    ship_track: dict[str, Any], target_times: list[datetime]
+) -> list[tuple]:
     """Interpolate ship position from track data at specified times.
 
     Based on the ship position interpolation in MATLAB run_anchors.m.
@@ -202,7 +203,7 @@ def interpolate_ship_position(
 
 
 def update_triangulation_with_ship_track(
-    triang_data: dict, ship_track: Dict[str, Any]
+    triang_data: dict, ship_track: dict[str, Any]
 ) -> dict:
     """Update triangulation data positions using interpolated ship track.
 

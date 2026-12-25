@@ -3,17 +3,15 @@
 Based on MATLAB f_run_anchor.m plotting functionality.
 """
 
+import os
+
 import matplotlib.pyplot as plt
 import numpy as np
-import os
-from typing import Dict, List, Optional, Tuple, Union
 
 from .utilities import vincenty_forward
 
 
-def query_depth_at_position(
-    netcdf_path: str, lat: float, lon: float
-) -> Optional[float]:
+def query_depth_at_position(netcdf_path: str, lat: float, lon: float) -> float | None:
     """Query bathymetric depth at a specific lat/lon from a NetCDF file.
 
     Uses xarray lazy loading and nearest-neighbour selection. Reads only the
@@ -78,9 +76,7 @@ def query_depth_at_position(
         return None
 
 
-def _extract_depth_from_dict(
-    bathymetry: dict, lat: float, lon: float
-) -> Optional[float]:
+def _extract_depth_from_dict(bathymetry: dict, lat: float, lon: float) -> float | None:
     """Nearest-neighbour depth lookup from an already-loaded bathymetry dict."""
     lat_arr = bathymetry["lat"]
     lon_arr = bathymetry["lon"]
@@ -208,8 +204,8 @@ def load_bathymetry_netcdf_subsampled(
 
 def load_bathymetry_netcdf(
     netcdf_path: str,
-    lon_bounds: Optional[Tuple[float, float]] = None,
-    lat_bounds: Optional[Tuple[float, float]] = None,
+    lon_bounds: tuple[float, float] | None = None,
+    lat_bounds: tuple[float, float] | None = None,
 ) -> dict:
     """Load bathymetry data from NetCDF file.
 
@@ -469,10 +465,10 @@ def extract_survey_time_range(triang_data: dict):
 def plot_trilateration_survey(
     triang_data: dict,
     solution: dict,
-    ship_track: Optional[dict] = None,
-    bathymetry: Optional[Union[dict, str]] = None,
-    save_figure: Optional[str] = None,
-    figsize: Tuple[int, int] = (10, 8),
+    ship_track: dict | None = None,
+    bathymetry: dict | str | None = None,
+    save_figure: str | None = None,
+    figsize: tuple[int, int] = (10, 8),
     no_title: bool = False,
     no_legend: bool = False,
 ) -> plt.Figure:
@@ -506,8 +502,9 @@ def plot_trilateration_survey(
     deploy_lon = triang_data["longitudes"][0]
 
     # Calculate plot bounds first — needed to load only the regional bathymetry subset
-    from .utilities import horizontal_range
     import numpy as np
+
+    from .utilities import horizontal_range
 
     max_range = 0
     for i, range_val in enumerate(triang_data["ranges"]):
@@ -719,9 +716,9 @@ def plot_trilateration_survey(
 def _plot_bathymetry(
     ax,
     bathymetry: dict,
-    lon_lim: List[float],
-    lat_lim: List[float],
-    anchor_depth: Optional[float] = None,
+    lon_lim: list[float],
+    lat_lim: list[float],
+    anchor_depth: float | None = None,
 ):
     """Plot bathymetry contours."""
     # Find indices within plot bounds
@@ -804,7 +801,7 @@ def _plot_range_circles(ax, triang_data: dict, solution: dict):
 
 def _generate_range_circle(
     center_lon: float, center_lat: float, radius: float, num_points: int = 360
-) -> Tuple[List[float], List[float]]:
+) -> tuple[list[float], list[float]]:
     """Generate points for a range circle around a center point."""
     azimuths = np.linspace(0, 360, num_points, endpoint=False)
     circle_lons = []
@@ -861,8 +858,9 @@ def _format_coordinate_ticks(ax, max_xticks: int = 5, max_yticks: int = 6):
     Limits tick count via MaxNLocator to prevent label overlap, and rotates
     x-axis labels 30° because longitude strings are wider than plain numbers.
     """
-    from .utilities import dec2deg
     from matplotlib.ticker import MaxNLocator
+
+    from .utilities import dec2deg
 
     def _coord_label(value: float, is_lon: bool) -> str:
         if value == 0:
@@ -911,7 +909,7 @@ def save_cropped_figure(fig: plt.Figure, filename: str, margin: int = 10):
 
 
 # Multi-survey plotting functions
-def parse_survey_file(file_path: str) -> Tuple[Dict, List]:
+def parse_survey_file(file_path: str) -> tuple[dict, list]:
     """Parse a survey data file and return survey parameters and data.
 
     Parameters
@@ -927,7 +925,7 @@ def parse_survey_file(file_path: str) -> Tuple[Dict, List]:
         List of survey data points [date_time, lat_deg, lat_min, lon_deg, lon_min, range]
 
     """
-    with open(file_path, "r") as f:
+    with open(file_path) as f:
         lines = f.readlines()
 
     # Parse header parameters
@@ -967,8 +965,8 @@ def parse_survey_file(file_path: str) -> Tuple[Dict, List]:
 
 
 def process_survey_file(
-    file_path: str, sound_speed: Optional[float] = None
-) -> Tuple[Dict, Dict]:
+    file_path: str, sound_speed: float | None = None
+) -> tuple[dict, dict]:
     """Process a survey data file and solve trilateration.
 
     Parameters
@@ -1032,11 +1030,11 @@ def process_survey_file(
 
 
 def plot_multiple_solutions(
-    solutions: List[Tuple[str, Dict, Dict]],
-    bathymetry_path: Optional[str] = None,
-    ship_track_path: Optional[str] = None,
-    figsize: Tuple[int, int] = (10, 8),
-    colors: Optional[List[str]] = None,
+    solutions: list[tuple[str, dict, dict]],
+    bathymetry_path: str | None = None,
+    ship_track_path: str | None = None,
+    figsize: tuple[int, int] = (10, 8),
+    colors: list[str] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
 ) -> plt.Figure:
@@ -1237,10 +1235,10 @@ def plot_multiple_solutions(
 
 
 def plot_survey_grid(
-    solutions: List[Tuple[str, Dict, Dict]],
-    bathymetry_path: Optional[str] = None,
-    figsize: Optional[Tuple[int, int]] = None,
-    colors: Optional[List[str]] = None,
+    solutions: list[tuple[str, dict, dict]],
+    bathymetry_path: str | None = None,
+    figsize: tuple[int, int] | None = None,
+    colors: list[str] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
 ) -> plt.Figure:
@@ -1285,8 +1283,8 @@ def plot_survey_grid(
     # --- Overview panel (top row, full width) ---
     ax_main = fig.add_subplot(gs[0, :])
 
-    all_lons: List[float] = []
-    all_lats: List[float] = []
+    all_lons: list[float] = []
+    all_lats: list[float] = []
     for _, triang_data, solution in solutions:
         all_lons.extend(triang_data["longitudes"])
         all_lats.extend(triang_data["latitudes"])
@@ -1485,15 +1483,15 @@ def plot_survey_grid(
 
 
 def plot_multiple_surveys(
-    survey_files: List[str],
-    bathymetry_path: Optional[str] = None,
-    ship_track_path: Optional[str] = None,
-    sound_speed: Optional[float] = None,
-    figsize: Tuple[int, int] = (10, 8),
-    colors: Optional[List[str]] = None,
+    survey_files: list[str],
+    bathymetry_path: str | None = None,
+    ship_track_path: str | None = None,
+    sound_speed: float | None = None,
+    figsize: tuple[int, int] = (10, 8),
+    colors: list[str] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
-) -> Tuple[plt.Figure, List[Tuple]]:
+) -> tuple[plt.Figure, list[tuple]]:
     """Plot multiple trilateration surveys on a single figure (wrapper function).
 
     This function processes survey files and then calls plot_multiple_solutions.

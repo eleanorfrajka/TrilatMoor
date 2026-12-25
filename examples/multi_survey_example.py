@@ -7,12 +7,14 @@ This example demonstrates how to:
 3. Use the clean trilatmoor API
 """
 
-import os
 import glob
+import os
+
 import matplotlib.pyplot as plt
+
 from trilatmoor import (
-    plot_multiple_surveys,
     plot_multiple_solutions,
+    plot_multiple_surveys,
     process_survey_file,
 )
 

@@ -13,7 +13,6 @@ pytest>=8.0
 pytest-cov
 
 # Code quality
-black>=24.0
 ruff>=0.3
 codespell
 

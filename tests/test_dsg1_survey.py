@@ -5,8 +5,9 @@ Tests the solve_anchor_position function with known survey data
 and validates the results against expected values.
 """
 
-import pytest
 from datetime import datetime
+
+import pytest
 
 import trilatmoor
 

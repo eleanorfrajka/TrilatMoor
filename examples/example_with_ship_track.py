@@ -10,11 +10,11 @@ Required files:
 """
 
 from trilatmoor import (
-    parse_triangulation_file,
-    solve_anchor_position,
-    plot_trilateration_survey,
-    load_ship_track_netcdf,
     dec2deg,
+    load_ship_track_netcdf,
+    parse_triangulation_file,
+    plot_trilateration_survey,
+    solve_anchor_position,
 )
 
 # --- Paths: edit these to point to your files ---

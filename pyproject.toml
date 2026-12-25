@@ -13,10 +13,9 @@ license = { file = "LICENSE" }
 maintainers = [
   { name = "Eleanor Frajka-Williams", email = "eleanorfrajka@gmail.com" },
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 classifiers = [
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
@@ -57,33 +56,33 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-[tool.black]
-line-length = 88
-target-version = ['py39']
-
 [tool.ruff]
-# …any other top‑level settings you use (extend, cache-dir, line-length, exclude, etc.)…
+line-length = 88
+target-version = "py310"
 
 [tool.ruff.lint]
 select = [
-  "D",       # pydocstyle
-  "E",       # pycodestyle errors
-  "F",       # pyflakes errors
-  "W",       # pycodestyle warnings
-  "C90",     # mccabe complexity
-  "ANN",     # type annotations
-  "B",       # flake8-bugbear
-  "BLE",     # bleach checks
-  "TRY",     # tryceratops
-  "ARG",     # flake8-arguments
-  "SLF",     # flake8-self
+  "E", "F", "W",   # pycodestyle and pyflakes
+  "B", "BLE",      # bugbear, blind except
+  "ARG",           # unused arguments
+  "D", "ANN",      # docstrings and annotations
+  "I",             # import sorting
+  "UP",            # pyupgrade
+  "C4",            # comprehensions
+  "RET",           # return statements
+  "PIE", "SIM",    # simplifications
+  "NPY",           # numpy
+  "PTH",           # pathlib
+  "RUF100",        # unused noqa
 ]
+extend-select = ["D417"]  # undocumented parameter, switched off by the numpy convention
 ignore = [
-  "D107",    # missing docstring in __init__
-  "D203",    # 1 blank line required before class docstring
-  "D213",    # multi-line summary docstring style
-  "D401",    # first line should be in imperative mood
-  "E501",    # line‑length
-  "PLR0913", # too many arguments
-  "C901",    # complexity
+  "E501",  # line length is left to the formatter
+  "C901",  # complexity is not enforced
 ]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ARG", "ANN", "D"]  # tests are not public API

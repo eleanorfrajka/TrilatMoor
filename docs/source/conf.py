@@ -1,7 +1,7 @@
 """Sphinx configuration for trilatmoor documentation."""
 
-import sys
 import os
+import sys
 
 # Make trilatmoor importable from the repo root
 sys.path.insert(0, os.path.abspath("../.."))
