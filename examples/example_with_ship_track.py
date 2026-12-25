@@ -10,11 +10,11 @@ Required files:
 """
 
 from trilatmoor import (
-    parse_triangulation_file,
-    solve_anchor_position,
-    plot_trilateration_survey,
-    load_ship_track_netcdf,
     dec2deg,
+    load_ship_track_netcdf,
+    parse_triangulation_file,
+    plot_trilateration_survey,
+    solve_anchor_position,
 )
 
 # --- Paths: edit these to point to your files ---
@@ -24,7 +24,8 @@ OUTPUT_FIGURE = "figs/trilateration_with_track.png"
 # ------------------------------------------------
 
 
-def main():
+def main() -> None:
+    """Solve one survey and plot it with the ship track."""
     # Parse survey
     triang_data = parse_triangulation_file(SURVEY_FILE)
     print(f"Location: {triang_data['loc_name']}")
@@ -49,7 +50,7 @@ def main():
     print(f"\nShip track loaded: {len(ship_track['lat'])} points")
 
     # Plot with ship track
-    fig = plot_trilateration_survey(
+    plot_trilateration_survey(
         triang_data,
         solution,
         ship_track=ship_track,

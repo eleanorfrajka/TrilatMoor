@@ -1,10 +1,10 @@
 """Sphinx configuration for trilatmoor documentation."""
 
 import sys
-import os
+from pathlib import Path
 
 # Make trilatmoor importable from the repo root
-sys.path.insert(0, os.path.abspath("../.."))
+sys.path.insert(0, str(Path("../..").resolve()))
 
 import datetime
 

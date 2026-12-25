@@ -3,17 +3,16 @@
 Based on MATLAB f_run_anchor.m plotting functionality.
 """
 
+from datetime import datetime
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
-import os
-from typing import Dict, List, Optional, Tuple, Union
 
 from .utilities import vincenty_forward
 
 
-def query_depth_at_position(
-    netcdf_path: str, lat: float, lon: float
-) -> Optional[float]:
+def query_depth_at_position(netcdf_path: str, lat: float, lon: float) -> float | None:
     """Query bathymetric depth at a specific lat/lon from a NetCDF file.
 
     Uses xarray lazy loading and nearest-neighbour selection. Reads only the
@@ -74,13 +73,11 @@ def query_depth_at_position(
         # depth/bathymetry: positive-down. Non-positive = land or invalid.
         return float(value) if value > 0 else None
 
-    except Exception:
+    except Exception:  # noqa: BLE001  # any failed lookup gives None, as documented
         return None
 
 
-def _extract_depth_from_dict(
-    bathymetry: dict, lat: float, lon: float
-) -> Optional[float]:
+def _extract_depth_from_dict(bathymetry: dict, lat: float, lon: float) -> float | None:
     """Nearest-neighbour depth lookup from an already-loaded bathymetry dict."""
     lat_arr = bathymetry["lat"]
     lon_arr = bathymetry["lon"]
@@ -119,10 +116,10 @@ def load_bathymetry_netcdf_subsampled(
     """
     try:
         import xarray as xr
-    except ImportError:
+    except ImportError as err:
         raise ImportError(
             "xarray is required to load NetCDF bathymetry files. Install with: pip install xarray"
-        )
+        ) from err
 
     # Load NetCDF file
     ds = xr.open_dataset(netcdf_path)
@@ -208,8 +205,8 @@ def load_bathymetry_netcdf_subsampled(
 
 def load_bathymetry_netcdf(
     netcdf_path: str,
-    lon_bounds: Optional[Tuple[float, float]] = None,
-    lat_bounds: Optional[Tuple[float, float]] = None,
+    lon_bounds: tuple[float, float] | None = None,
+    lat_bounds: tuple[float, float] | None = None,
 ) -> dict:
     """Load bathymetry data from NetCDF file.
 
@@ -231,10 +228,10 @@ def load_bathymetry_netcdf(
     """
     try:
         import xarray as xr
-    except ImportError:
+    except ImportError as err:
         raise ImportError(
             "xarray is required to load NetCDF bathymetry files. Install with: pip install xarray"
-        )
+        ) from err
 
     # Load NetCDF file
     ds = xr.open_dataset(netcdf_path)
@@ -318,7 +315,10 @@ def load_bathymetry_netcdf(
 
 
 def load_ship_track_netcdf(
-    netcdf_path: str, subsample_minutes: int = 1, time_start=None, time_end=None
+    netcdf_path: str,
+    subsample_minutes: int = 1,
+    time_start: datetime | np.datetime64 | str | None = None,
+    time_end: datetime | np.datetime64 | str | None = None,
 ) -> dict:
     """Load ship track data from NetCDF file with optional temporal subsampling and filtering.
 
@@ -342,10 +342,10 @@ def load_ship_track_netcdf(
     """
     try:
         import xarray as xr
-    except ImportError:
+    except ImportError as err:
         raise ImportError(
             "xarray is required to load NetCDF ship track files. Install with: pip install xarray"
-        )
+        ) from err
 
     # Load NetCDF file
     ds = xr.open_dataset(netcdf_path)
@@ -390,7 +390,7 @@ def load_ship_track_netcdf(
                 ds = ds.sel({time_var: slice(time_start, None)})
             elif time_end is not None:
                 ds = ds.sel({time_var: slice(None, time_end)})
-        except Exception as e:
+        except (KeyError, TypeError, ValueError) as e:
             print(f"Warning: Time filtering failed: {e}. Loading full dataset.")
 
     # Apply temporal subsampling if requested
@@ -427,7 +427,9 @@ def load_ship_track_netcdf(
     return ship_track
 
 
-def extract_survey_time_range(triang_data: dict):
+def extract_survey_time_range(
+    triang_data: dict,
+) -> tuple[datetime | None, datetime | None]:
     """Extract start and end times from survey data.
 
     Parameters
@@ -438,7 +440,7 @@ def extract_survey_time_range(triang_data: dict):
     Returns
     -------
     tuple
-        (start_time, end_time) as datetime objects
+        (start_time, end_time) as datetime objects, or (None, None) without times
 
     """
     if "times" not in triang_data or len(triang_data["times"]) == 0:
@@ -450,8 +452,6 @@ def extract_survey_time_range(triang_data: dict):
 
     # Convert to datetime objects if they are strings
     if isinstance(min_time, str):
-        from datetime import datetime
-
         try:
             min_time = datetime.strptime(min_time, "%Y/%m/%d %H:%M:%S")
             max_time = datetime.strptime(max_time, "%Y/%m/%d %H:%M:%S")
@@ -469,10 +469,10 @@ def extract_survey_time_range(triang_data: dict):
 def plot_trilateration_survey(
     triang_data: dict,
     solution: dict,
-    ship_track: Optional[dict] = None,
-    bathymetry: Optional[Union[dict, str]] = None,
-    save_figure: Optional[str] = None,
-    figsize: Tuple[int, int] = (10, 8),
+    ship_track: dict | None = None,
+    bathymetry: dict | str | None = None,
+    save_figure: str | None = None,
+    figsize: tuple[int, int] = (10, 8),
     no_title: bool = False,
     no_legend: bool = False,
 ) -> plt.Figure:
@@ -492,6 +492,12 @@ def plot_trilateration_survey(
         Bathymetry data with 'lat', 'lon', 'depth' keys, or path to NetCDF file
     save_figure : str, optional
         Filename to save figure (e.g., 'trilateration.png')
+    figsize : tuple, optional
+        Figure size (width, height) in inches.
+    no_title : bool
+        Omit the figure title.
+    no_legend : bool
+        Omit the figure legend.
 
     Returns
     -------
@@ -506,11 +512,12 @@ def plot_trilateration_survey(
     deploy_lon = triang_data["longitudes"][0]
 
     # Calculate plot bounds first — needed to load only the regional bathymetry subset
-    from .utilities import horizontal_range
     import numpy as np
 
+    from .utilities import horizontal_range
+
     max_range = 0
-    for i, range_val in enumerate(triang_data["ranges"]):
+    for range_val in triang_data["ranges"]:
         if range_val > 0:
             h_range = horizontal_range(
                 range_val,
@@ -645,7 +652,7 @@ def plot_trilateration_survey(
             )
 
     # Plot range circles and ship positions
-    _plot_range_circles(ax, triang_data, solution)
+    _plot_range_circles(ax, triang_data)
 
     # Plot anchor positions
     ax.plot(
@@ -677,7 +684,7 @@ def plot_trilateration_survey(
     )
 
     # Add position labels
-    _add_position_labels(ax, triang_data, solution)
+    _add_position_labels(ax, solution)
 
     # Formatting
     ax.set_xlim(west, east)
@@ -717,12 +724,12 @@ def plot_trilateration_survey(
 
 
 def _plot_bathymetry(
-    ax,
+    ax: plt.Axes,
     bathymetry: dict,
-    lon_lim: List[float],
-    lat_lim: List[float],
-    anchor_depth: Optional[float] = None,
-):
+    lon_lim: list[float],
+    lat_lim: list[float],
+    anchor_depth: float | None = None,
+) -> None:
     """Plot bathymetry contours."""
     # Find indices within plot bounds
     lon_idx = np.where(
@@ -769,7 +776,7 @@ def _plot_bathymetry(
             ax.clabel(cs, inline=True, fontsize=8, fmt="%0.0fm", inline_spacing=10)
 
 
-def _plot_range_circles(ax, triang_data: dict, solution: dict):
+def _plot_range_circles(ax: plt.Axes, triang_data: dict) -> None:
     """Plot range circles around ship positions."""
     from .utilities import horizontal_range
 
@@ -777,8 +784,11 @@ def _plot_range_circles(ax, triang_data: dict, solution: dict):
     corrected_ranges = []
     ship_positions = []
 
-    for i, (lat, lon, range_val) in enumerate(
-        zip(triang_data["latitudes"], triang_data["longitudes"], triang_data["ranges"])
+    for lat, lon, range_val in zip(
+        triang_data["latitudes"],
+        triang_data["longitudes"],
+        triang_data["ranges"],
+        strict=True,
     ):
         if range_val > 0:  # Skip deployment position
             h_range = horizontal_range(
@@ -791,7 +801,9 @@ def _plot_range_circles(ax, triang_data: dict, solution: dict):
             ship_positions.append((lon, lat))
 
     # Plot ship positions and range circles
-    for i, ((lon, lat), h_range) in enumerate(zip(ship_positions, corrected_ranges)):
+    for i, ((lon, lat), h_range) in enumerate(
+        zip(ship_positions, corrected_ranges, strict=True)
+    ):
         # Ship position
         color = "blue" if i < 3 else "red"
         ax.plot(lon, lat, "+", color=color, markersize=8, markeredgewidth=2)
@@ -804,7 +816,7 @@ def _plot_range_circles(ax, triang_data: dict, solution: dict):
 
 def _generate_range_circle(
     center_lon: float, center_lat: float, radius: float, num_points: int = 360
-) -> Tuple[List[float], List[float]]:
+) -> tuple[list[float], list[float]]:
     """Generate points for a range circle around a center point."""
     azimuths = np.linspace(0, 360, num_points, endpoint=False)
     circle_lons = []
@@ -822,7 +834,7 @@ def _generate_range_circle(
     return circle_lons, circle_lats
 
 
-def _add_position_labels(ax, triang_data: dict, solution: dict):
+def _add_position_labels(ax: plt.Axes, solution: dict) -> None:
     """Add position labels to the plot."""
     from .utilities import dec2deg
 
@@ -849,29 +861,30 @@ def _add_position_labels(ax, triang_data: dict, solution: dict):
         anchor_lon + x_offset,
         anchor_lat + y_offset,
         position_text,
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8),
+        bbox={"boxstyle": "round,pad=0.3", "facecolor": "white", "alpha": 0.8},
         fontsize=9,
         verticalalignment="bottom",
     )
 
 
-def _format_coordinate_ticks(ax, max_xticks: int = 5, max_yticks: int = 6):
+def _format_coordinate_ticks(
+    ax: plt.Axes, max_xticks: int = 5, max_yticks: int = 6
+) -> None:
     """Format axis ticks as degrees/minutes with hemisphere labels.
 
     Limits tick count via MaxNLocator to prevent label overlap, and rotates
     x-axis labels 30° because longitude strings are wider than plain numbers.
     """
-    from .utilities import dec2deg
     from matplotlib.ticker import MaxNLocator
+
+    from .utilities import dec2deg
 
     def _coord_label(value: float, is_lon: bool) -> str:
         if value == 0:
             return "0°"
         _, _, deg_str = dec2deg(abs(value))
-        if is_lon:
-            hemi = "E" if value >= 0 else "W"
-        else:
-            hemi = "N" if value >= 0 else "S"
+        positive, negative = ("E", "W") if is_lon else ("N", "S")
+        hemi = positive if value >= 0 else negative
         return f"{deg_str}{hemi}"
 
     # Latitude (y): limit tick count, keep labels horizontal
@@ -893,7 +906,11 @@ def _format_coordinate_ticks(ax, max_xticks: int = 5, max_yticks: int = 6):
     )
 
 
-def save_cropped_figure(fig: plt.Figure, filename: str, margin: int = 10):
+def save_cropped_figure(
+    fig: plt.Figure,
+    filename: str,
+    margin: int = 10,  # noqa: ARG001  # not applied yet
+) -> None:
     """Save figure with cropped whitespace, mimicking MATLAB crop() function.
 
     Parameters
@@ -911,7 +928,7 @@ def save_cropped_figure(fig: plt.Figure, filename: str, margin: int = 10):
 
 
 # Multi-survey plotting functions
-def parse_survey_file(file_path: str) -> Tuple[Dict, List]:
+def parse_survey_file(file_path: str) -> tuple[dict, list]:
     """Parse a survey data file and return survey parameters and data.
 
     Parameters
@@ -927,7 +944,7 @@ def parse_survey_file(file_path: str) -> Tuple[Dict, List]:
         List of survey data points [date_time, lat_deg, lat_min, lon_deg, lon_min, range]
 
     """
-    with open(file_path, "r") as f:
+    with Path(file_path).open() as f:
         lines = f.readlines()
 
     # Parse header parameters
@@ -967,8 +984,8 @@ def parse_survey_file(file_path: str) -> Tuple[Dict, List]:
 
 
 def process_survey_file(
-    file_path: str, sound_speed: Optional[float] = None
-) -> Tuple[Dict, Dict]:
+    file_path: str, sound_speed: float | None = None
+) -> tuple[dict, dict]:
     """Process a survey data file and solve trilateration.
 
     Parameters
@@ -1000,7 +1017,7 @@ def process_survey_file(
     ranges = []
     times = []
 
-    def convert_to_decimal_degrees(deg, min_val):
+    def convert_to_decimal_degrees(deg: float, min_val: float) -> float:
         """Convert degrees and decimal minutes to decimal degrees."""
         return deg + min_val / 60
 
@@ -1032,11 +1049,11 @@ def process_survey_file(
 
 
 def plot_multiple_solutions(
-    solutions: List[Tuple[str, Dict, Dict]],
-    bathymetry_path: Optional[str] = None,
-    ship_track_path: Optional[str] = None,
-    figsize: Tuple[int, int] = (10, 8),
-    colors: Optional[List[str]] = None,
+    solutions: list[tuple[str, dict, dict]],
+    bathymetry_path: str | None = None,
+    ship_track_path: str | None = None,
+    figsize: tuple[int, int] = (10, 8),
+    colors: list[str] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
 ) -> plt.Figure:
@@ -1048,10 +1065,16 @@ def plot_multiple_solutions(
         List of (loc_name, triang_data, solution) tuples
     bathymetry_path : str, optional
         Path to bathymetry NetCDF file
+    ship_track_path : str, optional
+        Path to ship track NetCDF file
     figsize : tuple, optional
         Figure size (width, height)
     colors : list of str, optional
         Colors for each survey. If None, uses default colors
+    no_title : bool
+        Omit the figure title.
+    no_legend : bool
+        Omit the figure legend.
 
     Returns
     -------
@@ -1072,7 +1095,7 @@ def plot_multiple_solutions(
     all_lons = []
     all_lats = []
 
-    for loc_name, triang_data, solution in solutions:
+    for _, triang_data, solution in solutions:
         # Add all ship positions and anchor position
         all_lons.extend(triang_data["longitudes"])
         all_lats.extend(triang_data["latitudes"])
@@ -1093,7 +1116,7 @@ def plot_multiple_solutions(
     north = max(all_lats) + lat_margin
 
     # Load and plot bathymetry if available
-    if bathymetry_path and os.path.exists(bathymetry_path):
+    if bathymetry_path and Path(bathymetry_path).exists():
         try:
             bathy = load_bathymetry_netcdf_subsampled(
                 bathymetry_path,
@@ -1122,11 +1145,11 @@ def plot_multiple_solutions(
                         linewidths=1.0,
                     )
                     ax.clabel(cs, inline=True, fontsize=9, fmt="%0.0fm")
-        except Exception as e:
+        except (IndexError, OSError, TypeError, ValueError) as e:
             print(f"Could not load bathymetry: {e}")
 
     # Load and plot ship track if available
-    if ship_track_path and os.path.exists(ship_track_path):
+    if ship_track_path and Path(ship_track_path).exists():
         try:
             ship_track = load_ship_track_netcdf(ship_track_path, subsample_minutes=1)
             # Filter ship track to plot bounds for performance
@@ -1159,7 +1182,7 @@ def plot_multiple_solutions(
                     linewidth=0.6,
                     label=f"Ship track ({len(visible_lons)} pts)",
                 )
-        except Exception as e:
+        except (OSError, TypeError, ValueError) as e:
             print(f"Could not load ship track: {e}")
 
     # Plot all surveys
@@ -1237,10 +1260,10 @@ def plot_multiple_solutions(
 
 
 def plot_survey_grid(
-    solutions: List[Tuple[str, Dict, Dict]],
-    bathymetry_path: Optional[str] = None,
-    figsize: Optional[Tuple[int, int]] = None,
-    colors: Optional[List[str]] = None,
+    solutions: list[tuple[str, dict, dict]],
+    bathymetry_path: str | None = None,
+    figsize: tuple[int, int] | None = None,
+    colors: list[str] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
 ) -> plt.Figure:
@@ -1256,6 +1279,10 @@ def plot_survey_grid(
         Figure size (width, height). Defaults to (20, 6 + 5 * n_subplot_rows).
     colors : list of str, optional
         Colors for each survey. If None, uses default colors.
+    no_title : bool
+        Omit the figure titles.
+    no_legend : bool
+        Omit the figure legends.
 
     Returns
     -------
@@ -1285,8 +1312,8 @@ def plot_survey_grid(
     # --- Overview panel (top row, full width) ---
     ax_main = fig.add_subplot(gs[0, :])
 
-    all_lons: List[float] = []
-    all_lats: List[float] = []
+    all_lons: list[float] = []
+    all_lats: list[float] = []
     for _, triang_data, solution in solutions:
         all_lons.extend(triang_data["longitudes"])
         all_lats.extend(triang_data["latitudes"])
@@ -1303,7 +1330,7 @@ def plot_survey_grid(
     south = min(all_lats) - lat_margin
     north = max(all_lats) + lat_margin
 
-    if bathymetry_path and os.path.exists(bathymetry_path):
+    if bathymetry_path and Path(bathymetry_path).exists():
         try:
             bathy = load_bathymetry_netcdf_subsampled(
                 bathymetry_path,
@@ -1331,7 +1358,7 @@ def plot_survey_grid(
                         linewidths=1.0,
                     )
                     ax_main.clabel(cs, inline=True, fontsize=9, fmt="%0.0fm")
-        except Exception as e:
+        except (IndexError, OSError, TypeError, ValueError) as e:
             print(f"Could not load bathymetry: {e}")
 
     for i, (loc_name, triang_data, solution) in enumerate(solutions):
@@ -1470,7 +1497,7 @@ def plot_survey_grid(
             transform=ax.transAxes,
             verticalalignment="top",
             fontsize=8,
-            bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.8),
+            bbox={"boxstyle": "round", "facecolor": "wheat", "alpha": 0.8},
         )
 
         if not no_title:
@@ -1485,15 +1512,15 @@ def plot_survey_grid(
 
 
 def plot_multiple_surveys(
-    survey_files: List[str],
-    bathymetry_path: Optional[str] = None,
-    ship_track_path: Optional[str] = None,
-    sound_speed: Optional[float] = None,
-    figsize: Tuple[int, int] = (10, 8),
-    colors: Optional[List[str]] = None,
+    survey_files: list[str],
+    bathymetry_path: str | None = None,
+    ship_track_path: str | None = None,
+    sound_speed: float | None = None,
+    figsize: tuple[int, int] = (10, 8),
+    colors: list[str] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
-) -> Tuple[plt.Figure, List[Tuple]]:
+) -> tuple[plt.Figure, list[tuple]]:
     """Plot multiple trilateration surveys on a single figure (wrapper function).
 
     This function processes survey files and then calls plot_multiple_solutions.
@@ -1530,7 +1557,7 @@ def plot_multiple_surveys(
         try:
             triang_data, solution = process_survey_file(file_path, sound_speed)
             survey_results.append((triang_data["loc_name"], triang_data, solution))
-        except Exception as e:
+        except (IndexError, KeyError, OSError, ValueError) as e:
             print(f"Error processing {file_path}: {e}")
             continue
 
@@ -1550,7 +1577,7 @@ def plot_multiple_surveys(
     return fig, survey_results
 
 
-def _plot_multi_range_circles(ax, triang_data: dict, color: str):
+def _plot_multi_range_circles(ax: plt.Axes, triang_data: dict, color: str) -> None:
     """Plot range circles around ship positions for one mooring in multi-plot context."""
     from .utilities import horizontal_range
 
@@ -1558,8 +1585,11 @@ def _plot_multi_range_circles(ax, triang_data: dict, color: str):
     corrected_ranges = []
     ship_positions = []
 
-    for i, (lat, lon, range_val) in enumerate(
-        zip(triang_data["latitudes"], triang_data["longitudes"], triang_data["ranges"])
+    for lat, lon, range_val in zip(
+        triang_data["latitudes"],
+        triang_data["longitudes"],
+        triang_data["ranges"],
+        strict=True,
     ):
         if range_val > 0:  # Skip deployment position
             h_range = horizontal_range(
@@ -1572,7 +1602,7 @@ def _plot_multi_range_circles(ax, triang_data: dict, color: str):
             ship_positions.append((lon, lat))
 
     # Plot ship positions and range circles
-    for i, ((lon, lat), h_range) in enumerate(zip(ship_positions, corrected_ranges)):
+    for (lon, lat), h_range in zip(ship_positions, corrected_ranges, strict=True):
         # Ship position
         ax.plot(lon, lat, "+", color=color, markersize=6, markeredgewidth=2, alpha=0.8)
 

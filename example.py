@@ -10,17 +10,20 @@ Based on the MATLAB run_anchors.m workflow.
 """
 
 import sys
+from pathlib import Path
+
 import matplotlib.pyplot as plt
+
 from trilatmoor import (
-    parse_triangulation_file,
-    solve_anchor_position,
     dec2deg,
+    parse_triangulation_file,
     plot_trilateration_survey,
+    solve_anchor_position,
 )
 
 
-def main():
-    """Main example function showing trilateration workflow."""
+def main() -> None:
+    """Run the trilateration workflow on one survey file."""
     # Triangulation file from the data directory
     filename = "data/SIM1_triangulation.txt"
 
@@ -85,7 +88,7 @@ def main():
         print()
         print("Creating visualization...")
 
-        fig = plot_trilateration_survey(
+        plot_trilateration_survey(
             triang_data,
             solution,
             save_figure=f"figs/triang_{triang_data['loc_name']}.png",
@@ -99,12 +102,8 @@ def main():
         print("Please ensure the file exists or update the filename in the script.")
         sys.exit(1)
 
-    except Exception as e:
-        print(f"Error during processing: {e}")
-        sys.exit(1)
 
-
-def create_example_data_file():
+def create_example_data_file() -> None:
     """Create an example triangulation data file for testing.
 
     The survey is simulated, with the anchor at 30 N, 40 W, in the format expected by
@@ -123,12 +122,8 @@ Loc_name: SIM1
 """
 
     # Create data directory if it doesn't exist
-    import os
-
-    os.makedirs("data", exist_ok=True)
-
-    with open("data/SIM1_triangulation.txt", "w") as f:
-        f.write(example_content)
+    Path("data").mkdir(exist_ok=True)
+    Path("data/SIM1_triangulation.txt").write_text(example_content)
 
     print("Created example data file: data/SIM1_triangulation.txt")
 

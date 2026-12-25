@@ -5,8 +5,9 @@ Tests the solve_anchor_position function with known survey data
 and validates the results against expected values.
 """
 
-import pytest
 from datetime import datetime
+
+import pytest
 
 import trilatmoor
 
@@ -55,7 +56,9 @@ class TestDsG1Survey:
         # Test individual residuals
         expected_residuals = [59.34, 59.966, 103.24, 79.908]
         assert len(solution["residuals"]) == 4  # One zero range filtered out
-        for computed, expected in zip(solution["residuals"], expected_residuals):
+        for computed, expected in zip(
+            solution["residuals"], expected_residuals, strict=True
+        ):
             assert abs(computed - expected) < 0.01
 
     def test_dsg1_solution_quality(self, dsg1_synthetic_data):

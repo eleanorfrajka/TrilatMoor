@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Python ≥ 3.9
+- Python ≥ 3.10
 - `numpy`
 - `scipy`
 - `matplotlib`
@@ -31,7 +31,7 @@ pip install -r requirements-dev.txt
 pip install -e .
 ```
 
-The development requirements add `pytest`, `black`, `ruff`, and `codespell`.
+The development requirements add `pytest`, `ruff`, and `codespell`.
 
 ## Verifying the install
 
