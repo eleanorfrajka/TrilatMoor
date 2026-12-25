@@ -21,8 +21,8 @@ from trilatmoor import (
 
 def main():
     """Main example function showing trilateration workflow."""
-    # Real triangulation file from the data directory
-    filename = "data/GB3LZ_triangulation.txt"
+    # Triangulation file from the data directory
+    filename = "data/SIM1_triangulation.txt"
 
     try:
         # Step 1: Parse the triangulation data file
@@ -107,18 +107,19 @@ def main():
 def create_example_data_file():
     """Create an example triangulation data file for testing.
 
-    This creates a file with the format expected by parse_triangulation_file().
+    The survey is simulated, with the anchor at 30 N, 40 W, in the format expected by
+    parse_triangulation_file().
     """
-    example_content = """Release_height (m): 1
+    example_content = """Release_height (m): 5
 Transducer_depth (m): 10
-Water_depth_anchor_launch (m): 2690
-Loc_name: GB3LZ
+Water_depth_anchor_launch (m): 2000
+Loc_name: SIM1
 
 # Date (yyyy/mm/dd HH:MM:SS) Range Position (Lat / Lon)
-2023/09/30 18:58:05 0      42 42.016 -51 -53.984
-2023/09/30 19:22:37 2832   42 42.387 -51 -54.478
-2023/09/30 19:40:20 2876   42 42.093 -51 -53.360
-2023/09/30 19:55:20 2823   42 41.509 -51 -54.325
+2030/01/01 12:00:00 0      30 00.021 -39 -59.910
+2030/01/01 12:20:00 2229   30 00.415 -39 -59.600
+2030/01/01 12:40:00 2275   29 59.425 -39 -59.823
+2030/01/01 13:00:00 2206   30 00.089 -40 -00.582
 """
 
     # Create data directory if it doesn't exist
@@ -126,10 +127,10 @@ Loc_name: GB3LZ
 
     os.makedirs("data", exist_ok=True)
 
-    with open("data/GB3LZ_triangulation.txt", "w") as f:
+    with open("data/SIM1_triangulation.txt", "w") as f:
         f.write(example_content)
 
-    print("Created example data file: data/GB3LZ_triangulation.txt")
+    print("Created example data file: data/SIM1_triangulation.txt")
 
 
 if __name__ == "__main__":

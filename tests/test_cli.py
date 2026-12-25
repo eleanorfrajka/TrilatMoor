@@ -1,0 +1,109 @@
+"""Tests of the ``trilatmoor`` command."""
+
+import sys
+
+import pytest
+
+from trilatmoor import cli
+
+
+@pytest.fixture
+def run_cli(monkeypatch):
+    """Run the command and return its exit code."""
+
+    def _run(*arguments):
+        monkeypatch.setattr(sys, "argv", ["trilatmoor", *map(str, arguments)])
+        with pytest.raises(SystemExit) as stop:
+            cli.main()
+        return stop.value.code
+
+    return _run
+
+
+def test_single_survey(
+    run_cli, survey_path, bathymetry_path, ship_track_path, tmp_path
+):
+    out = tmp_path / "out"
+    code = run_cli(
+        "-c", survey_path("dsG1"), "-o", out,
+        "--bathy-dir", tmp_path, "--ship-track", ship_track_path,
+    )  # fmt: skip
+    assert code == 0
+    assert (out / "dsG1.png").stat().st_size > 0
+    text = (out / "dsG1_anchorposition.txt").read_text()
+    assert "65.589775" in text
+    assert "29.462412" in text
+    assert "65°35.39'N, 29°27.74'W" in text
+    assert "Fallback distance: 220 m" in text
+    assert "RMS residual error: 65.3 m" in text
+    assert "GEBCO depth at anchor: 912 m" in text
+
+
+@pytest.mark.parametrize(
+    "file_format, written",
+    [("txt", {"a_anchorposition.txt"}), ("png", {"a.png"}),
+     ("grid", {"a.png", "a_anchorposition.txt"})],
+)  # fmt: skip
+def test_single_survey_format(file_format, written, run_cli, survey_path, tmp_path):
+    out = tmp_path / "out"
+    arguments = ["-c", survey_path("SIM1"), "-o", out, "--output", "a"]
+    assert run_cli(*arguments, "--format", file_format) == 0
+    assert {path.name for path in out.iterdir()} == written
+
+
+def test_sound_speed_option_replaces_the_file_value(run_cli, survey_path, tmp_path):
+    for speed in (1490, 1520):
+        arguments = ["-c", survey_path("dsG1"), "-o", tmp_path, "--output", speed]
+        assert run_cli(*arguments, "--sound-speed", speed, "--format", "txt") == 0
+    from_file = (tmp_path / "1490_anchorposition.txt").read_text()
+    assert "RMS residual error: 65.3 m" in from_file
+    assert (
+        "RMS residual error: 65.3 m"
+        not in (tmp_path / "1520_anchorposition.txt").read_text()
+    )
+
+
+def test_several_surveys(run_cli, survey_path, tmp_path):
+    out = tmp_path / "out"
+    code = run_cli("--multi", survey_path("dsG1"), survey_path("SIM1"), "-o", out)
+    assert code == 0
+    assert {path.name for path in out.iterdir()} == {
+        "multi_survey.png",
+        "multi_survey_grid.png",
+        "multi_survey_summary.txt",
+    }
+    summary = (out / "multi_survey_summary.txt").read_text()
+    assert "Processed 2 surveys" in summary
+    assert "65°35.39'N, 29°27.74'W" in summary
+    assert "SIM1" in summary
+
+
+def test_failures_exit_with_one(run_cli, tmp_path, capsys):
+    assert run_cli("-c", tmp_path / "absent.txt") == 1
+    assert "Input file not found" in capsys.readouterr().out
+    bad = tmp_path / "bad.txt"
+    bad.write_text("Loc_name: bad\n")
+    assert run_cli("-c", bad, "-o", tmp_path) == 1
+    assert run_cli("--multi", bad, "-o", tmp_path) == 1
+
+
+def test_resolve_bathymetry(bathymetry_path, tmp_path, capsys):
+    assert cli._resolve_bathy(str(tmp_path), "gebco2025") == bathymetry_path
+    assert cli._resolve_bathy(str(tmp_path)) == bathymetry_path
+    assert cli._resolve_bathy(str(tmp_path), "etopo") is None
+    assert "Available: ['GEBCO_2025.nc']" in capsys.readouterr().out
+    assert cli._resolve_bathy(str(tmp_path / "absent")) is None
+
+
+@pytest.mark.parametrize(
+    "rms, label", [(5, "Excellent"), (20, "Good"), (70, "Fair"), (200, "Poor")]
+)
+def test_quality_label(rms, label):
+    assert cli._quality_label(rms) == label
+
+
+@pytest.mark.parametrize(
+    "lon, lat, expected", [(-29, 65, ("W", "N")), (150, -40, ("E", "S"))]
+)
+def test_hemisphere(lon, lat, expected):
+    assert cli._hemisphere(lon, lat) == expected
