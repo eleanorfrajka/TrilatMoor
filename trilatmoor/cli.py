@@ -8,9 +8,10 @@ Usage:
 """
 
 import argparse
-import os
+import glob
 import sys
 from datetime import timedelta
+from pathlib import Path
 
 import matplotlib
 
@@ -40,7 +41,7 @@ def write_anchor_position_file(
     triang_data: dict,
     solution: dict,
     gebco_depth: float | None = None,
-):
+) -> None:
     """Write anchor position results to a text file."""
     lat = solution["anchor_lat"]
     lon = solution["anchor_lon"]
@@ -50,7 +51,7 @@ def write_anchor_position_file(
     _, _, lon_str = dec2deg(abs(lon))
     lon_hemi, lat_hemi = _hemisphere(lon, lat)
 
-    with open(output_path, "w") as f:
+    with Path(output_path).open("w") as f:
         f.write("Trilatmoor Anchor Position Results\n")
         f.write("=====================================\n\n")
         f.write(f"Location: {loc_name}\n\n")
@@ -113,23 +114,23 @@ def _resolve_bathy(bathy_dir: str, bathy_source: str = "auto") -> str | None:
         Use ``'auto'`` to return the first ``*.nc`` file found.
 
     """
-    import glob
-
-    if not os.path.exists(bathy_dir):
+    if not Path(bathy_dir).exists():
         print(f"Warning: Bathymetry directory not found: {bathy_dir}")
         return None
 
     patterns = _BATHY_PATTERNS.get(bathy_source.lower(), [f"*{bathy_source}*.nc"])
+    # glob.glob skips the hidden "._*" files macOS writes on external drives; Path.glob
+    # returns them.
     for pattern in patterns:
-        matches = sorted(glob.glob(os.path.join(bathy_dir, pattern)))
+        matches = sorted(glob.glob(str(Path(bathy_dir) / pattern)))  # noqa: PTH207  # see above
         if matches:
             print(f"Found bathymetry file: {matches[0]}")
             return matches[0]
 
     print(f"Warning: No bathymetry file matching '{bathy_source}' in {bathy_dir}")
-    available = sorted(glob.glob(os.path.join(bathy_dir, "*.nc")))
+    available = sorted(glob.glob(str(Path(bathy_dir) / "*.nc")))  # noqa: PTH207  # see above
     if available:
-        print(f"  Available: {[os.path.basename(f) for f in available]}")
+        print(f"  Available: {[Path(f).name for f in available]}")
     return None
 
 
@@ -145,7 +146,7 @@ def process_single_survey(
     figsize: list[float] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
-):
+) -> bool:
     """Process a single survey file and write a plot and anchor position file.
 
     Parameters
@@ -175,6 +176,11 @@ def process_single_survey(
     no_legend : bool
         Omit the figure legend.
 
+    Returns
+    -------
+    bool
+        True if the outputs were written, False if an error was reported.
+
     """
     try:
         if format == "grid":
@@ -197,9 +203,9 @@ def process_single_survey(
                 print(f"GEBCO depth at anchor position: {gebco_depth:.0f}m")
 
         base = output_name if output_name else triang_data["loc_name"]
-        os.makedirs(output_dir, exist_ok=True)
-        plot_file = os.path.join(output_dir, f"{base}.png")
-        pos_file = os.path.join(output_dir, f"{base}_anchorposition.txt")
+        Path(output_dir).mkdir(parents=True, exist_ok=True)
+        plot_file = str(Path(output_dir) / f"{base}.png")
+        pos_file = str(Path(output_dir) / f"{base}_anchorposition.txt")
 
         if bathy_dir:
             print(f"Including bathymetry from: {bathy_dir}")
@@ -225,7 +231,7 @@ def process_single_survey(
                     time_end=time_end,
                 )
                 print(f"Ship track loaded: {len(ship_track['lat'])} points")
-            except Exception as e:
+            except (OSError, TypeError, ValueError) as e:
                 print(f"Warning: Failed to load ship track: {e}")
 
         if save_png:
@@ -272,7 +278,7 @@ def process_single_survey(
 
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # reported to the user, exit status 1
         print(f"Error processing {input_file}: {e}")
         return False
 
@@ -294,12 +300,12 @@ def process_multiple_surveys(
     sound_speed: float | None = None,
     bathy_dir: str | None = None,
     ship_track_path: str | None = None,
-    time_interval_hr: list[float] | None = None,
+    time_interval_hr: list[float] | None = None,  # noqa: ARG001  # not applied yet
     format: str = "all",
     figsize: list[float] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
-):
+) -> bool:
     """Process multiple survey files and write overview plot and summary.
 
     Parameters
@@ -328,6 +334,11 @@ def process_multiple_surveys(
     no_legend : bool
         Omit figure legends.
 
+    Returns
+    -------
+    bool
+        True if the outputs were written, False if an error was reported.
+
     """
     try:
         print(f"Processing {len(input_files)} survey files...")
@@ -342,10 +353,10 @@ def process_multiple_surveys(
         save_txt = format in ("all", "txt")
 
         base = output_name if output_name else "multi_survey"
-        os.makedirs(output_dir, exist_ok=True)
+        Path(output_dir).mkdir(parents=True, exist_ok=True)
 
         # Overview plot (always computed to get survey_results; selectively saved)
-        plot_file = os.path.join(output_dir, f"{base}.png")
+        plot_file = str(Path(output_dir) / f"{base}.png")
         overview_figsize = tuple(figsize) if figsize else (12, 8)
         fig, survey_results = plot_multiple_surveys(
             input_files,
@@ -365,7 +376,7 @@ def process_multiple_surveys(
 
         # Grid figure (overview + per-mooring subplots)
         if save_grid:
-            grid_file = os.path.join(output_dir, f"{base}_grid.png")
+            grid_file = str(Path(output_dir) / f"{base}_grid.png")
             print(f"Creating grid figure: {grid_file}")
             fig_grid = plot_survey_grid(
                 survey_results,
@@ -379,10 +390,10 @@ def process_multiple_surveys(
             generated_files.append(grid_file)
 
         # Summary file
-        summary_file = os.path.join(output_dir, f"{base}_summary.txt")
+        summary_file = str(Path(output_dir) / f"{base}_summary.txt")
         if save_txt:
             print(f"Writing summary: {summary_file}")
-            with open(summary_file, "w") as f:
+            with Path(summary_file).open("w") as f:
                 f.write("Trilatmoor Multi-Survey Results\n")
                 f.write("===============================\n\n")
                 f.write(f"Processed {len(survey_results)} surveys:\n\n")
@@ -390,7 +401,7 @@ def process_multiple_surveys(
                     f"{'Location':<10} {'Position':<30} {'Fallback':>9} {'RMS':>7} {'Quality':<9}\n"
                 )
                 f.write(f"{'-' * 70}\n")
-                for loc_name, triang_data, solution in survey_results:
+                for loc_name, _triang_data, solution in survey_results:
                     lat = solution["anchor_lat"]
                     lon = solution["anchor_lon"]
                     fallback = solution["fallback_distance"]
@@ -409,7 +420,7 @@ def process_multiple_surveys(
             f"\n{'Location':<10} {'Position':<30} {'Fallback':>9} {'RMS':>7} {'Quality'}"
         )
         print("-" * 65)
-        for loc_name, triang_data, solution in survey_results:
+        for loc_name, _triang_data, solution in survey_results:
             lat = solution["anchor_lat"]
             lon = solution["anchor_lon"]
             lon_hemi, lat_hemi = _hemisphere(lon, lat)
@@ -424,13 +435,13 @@ def process_multiple_surveys(
         print(f"\nFiles generated: {', '.join(generated_files)}")
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # reported to the user, exit status 1
         print(f"Error processing multiple surveys: {e}")
         return False
 
 
-def main():
-    """Main CLI entry point."""
+def main() -> None:
+    """Run the command-line interface."""
     parser = argparse.ArgumentParser(
         description="Process acoustic trilateration survey data",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -545,7 +556,7 @@ Examples:
         input_files = args.multi
 
     for file_path in input_files:
-        if not os.path.exists(file_path):
+        if not Path(file_path).exists():
             print(f"Error: Input file not found: {file_path}")
             sys.exit(1)
 

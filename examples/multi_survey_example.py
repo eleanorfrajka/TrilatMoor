@@ -7,8 +7,7 @@ This example demonstrates how to:
 3. Use the clean trilatmoor API
 """
 
-import glob
-import os
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 
@@ -19,12 +18,12 @@ from trilatmoor import (
 )
 
 
-def main():
+def main() -> None:
     """Run the multi-survey plotting example."""
     # Find example data files
-    data_dir = "data"
-    if os.path.exists(data_dir):
-        survey_files = glob.glob(os.path.join(data_dir, "*.txt"))
+    data_dir = Path("data")
+    if data_dir.exists():
+        survey_files = [str(path) for path in sorted(data_dir.glob("*.txt"))]
     else:
         # Use the single example file we included
         survey_files = ["data/FC1_triangulation.txt"]
@@ -53,58 +52,50 @@ def main():
 
     # Example 2: Multi-survey plot (wrapper function)
     print("\n=== Example 2: Multi-Survey Plot (File-based wrapper) ===")
-    try:
-        fig, survey_results = plot_multiple_surveys(
-            survey_files, figsize=(12, 8), colors=["red", "blue", "green", "orange"]
+    fig, survey_results = plot_multiple_surveys(
+        survey_files, figsize=(12, 8), colors=["red", "blue", "green", "orange"]
+    )
+
+    # Save the figure
+    output_file = "multi_survey_plot.png"
+    fig.savefig(output_file, dpi=300, bbox_inches="tight")
+    print(f"Plot saved as: {output_file}")
+
+    # Show summary
+    print(f"\nProcessed {len(survey_results)} surveys:")
+    for loc_name, _, solution in survey_results:
+        print(
+            f"  {loc_name}: RMS {solution['rms_residual']:.1f}m, "
+            f"Fallback {solution['fallback_distance']:.0f}m"
         )
 
-        # Save the figure
-        output_file = "multi_survey_plot.png"
-        fig.savefig(output_file, dpi=300, bbox_inches="tight")
-        print(f"Plot saved as: {output_file}")
-
-        # Show summary
-        print(f"\nProcessed {len(survey_results)} surveys:")
-        for loc_name, triang_data, solution in survey_results:
-            print(
-                f"  {loc_name}: RMS {solution['rms_residual']:.1f}m, "
-                f"Fallback {solution['fallback_distance']:.0f}m"
-            )
-
-        # Show the plot
-        plt.show()
-
-    except Exception as e:
-        print(f"Error creating multi-survey plot: {e}")
+    # Show the plot
+    plt.show()
 
     # Example 2b: Multi-survey plot (core function with pre-computed solutions)
     print("\n=== Example 2b: Multi-Survey Plot (Pre-computed solutions) ===")
-    try:
-        # Process files separately
-        solutions = []
-        for file_path in survey_files:
-            try:
-                triang_data, solution = process_survey_file(file_path)
-                solutions.append((triang_data["loc_name"], triang_data, solution))
-            except Exception as e:
-                print(f"Error processing {file_path}: {e}")
+    # Process files separately
+    solutions = []
+    for file_path in survey_files:
+        try:
+            triang_data, solution = process_survey_file(file_path)
+            solutions.append((triang_data["loc_name"], triang_data, solution))
+        except (KeyError, OSError, ValueError) as e:
+            print(f"Error processing {file_path}: {e}")
 
-        if solutions:
-            # Plot using pre-computed solutions
-            fig = plot_multiple_solutions(
-                solutions,
-                figsize=(10, 6),
-                colors=["cyan", "magenta", "yellow", "black"],
-            )
+    if solutions:
+        # Plot using pre-computed solutions
+        fig = plot_multiple_solutions(
+            solutions,
+            figsize=(10, 6),
+            colors=["cyan", "magenta", "yellow", "black"],
+        )
 
-            output_file = "multi_solutions_plot.png"
-            fig.savefig(output_file, dpi=300, bbox_inches="tight")
-            print(f"Solutions plot saved as: {output_file}")
+        output_file = "multi_solutions_plot.png"
+        fig.savefig(output_file, dpi=300, bbox_inches="tight")
+        print(f"Solutions plot saved as: {output_file}")
 
-            plt.show()
-
-    except Exception as e:
-        print(f"Error creating solutions plot: {e}")
+        plt.show()
 
     # Example 3: Custom sound speed
     print("\n=== Example 3: Custom Sound Speed ===")

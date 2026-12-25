@@ -5,6 +5,7 @@ Based on MATLAB f_parse_triangl.m for reading triangulation files.
 
 import re
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -56,7 +57,7 @@ def parse_triangulation_file(filename: str) -> dict:
     latitudes = []
     longitudes = []
 
-    with open(filename) as f:
+    with Path(filename).open() as f:
         lines = f.readlines()
 
     # Parse header section
@@ -140,7 +141,7 @@ def parse_triangulation_file(filename: str) -> dict:
             except (ValueError, IndexError) as e:
                 raise ValueError(
                     f"Error parsing data line {line_idx + 1}: '{line}'. {str(e)}"
-                )
+                ) from e
         else:
             raise ValueError(
                 f"Insufficient data fields in line {line_idx + 1}: '{line}'"
@@ -199,7 +200,7 @@ def interpolate_ship_position(
     interp_lats = np.interp(target_timestamps, track_timestamps, ship_track["lat"])
     interp_lons = np.interp(target_timestamps, track_timestamps, ship_track["lon"])
 
-    return list(zip(interp_lats, interp_lons))
+    return list(zip(interp_lats, interp_lons, strict=True))
 
 
 def update_triangulation_with_ship_track(

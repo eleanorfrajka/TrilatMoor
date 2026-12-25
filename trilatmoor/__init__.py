@@ -1,4 +1,4 @@
-"""Trilaterate Moor - Python package for seafloor mooring position determination
+"""Trilaterate Moor - Python package for seafloor mooring position determination.
 
 This package provides tools for trilateration/triangulation of seafloor moorings
 using acoustic ranging from ship positions.

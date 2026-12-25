@@ -13,7 +13,9 @@ WGS84_F = 1 / 298.257223563  # Flattening
 WGS84_B = WGS84_A * (1 - WGS84_F)  # Semi-minor axis
 
 
-def vincenty_distance(lon1, lat1, lon2, lat2):
+def vincenty_distance(
+    lon1: float, lat1: float, lon2: float, lat2: float
+) -> tuple[float, float, float]:
     """Calculate distance between two points using Vincenty's inverse formula.
 
     Based on MATLAB m_idist.m - highly accurate ellipsoidal distance calculation.
@@ -38,8 +40,6 @@ def vincenty_distance(lon1, lat1, lon2, lat2):
     # Convert to radians
     lat1_rad = math.radians(lat1)
     lat2_rad = math.radians(lat2)
-    lon1_rad = math.radians(lon1)
-    lon2_rad = math.radians(lon2)
 
     # Handle pole proximity (within 1e-10 degrees)
     if abs(90 - abs(lat1)) < 1e-10:
@@ -158,7 +158,9 @@ def vincenty_distance(lon1, lat1, lon2, lat2):
     return distance, azimuth_forward, azimuth_backward
 
 
-def vincenty_forward(lon1, lat1, azimuth, distance):
+def vincenty_forward(
+    lon1: float, lat1: float, azimuth: float, distance: float
+) -> tuple[float, float, float]:
     """Calculate endpoint given start point, azimuth, and distance using Vincenty's direct formula.
 
     Based on MATLAB m_fdist.m for high accuracy forward calculations.
@@ -182,7 +184,6 @@ def vincenty_forward(lon1, lat1, azimuth, distance):
     """
     # Convert to radians
     lat1_rad = math.radians(lat1)
-    lon1_rad = math.radians(lon1)
     azimuth_rad = math.radians(azimuth)
 
     # Handle pole proximity
@@ -279,7 +280,7 @@ def vincenty_forward(lon1, lat1, azimuth, distance):
     return lon2, lat2, azimuth_back
 
 
-def dec2deg(decimal_degrees):
+def dec2deg(decimal_degrees: float) -> tuple[int, float, str]:
     """Convert decimal degrees to degrees and decimal minutes.
 
     Based on MATLAB dec2deg.m function.
@@ -310,15 +311,12 @@ def dec2deg(decimal_degrees):
         degrees += 1
         minutes = 0
 
-    if minutes == 0:
-        deg_str = f"{degrees}°"
-    else:
-        deg_str = f"{degrees}°{minutes:.2f}'"
+    deg_str = f"{degrees}°" if minutes == 0 else f"{degrees}°{minutes:.2f}'"
 
     return degrees, minutes, deg_str
 
 
-def deg2dec(degrees, minutes):
+def deg2dec(degrees: float, minutes: float) -> float:
     """Convert degrees and minutes to decimal degrees.
 
     Parameters
@@ -337,7 +335,11 @@ def deg2dec(degrees, minutes):
     return degrees + minutes / 60
 
 
-def sound_speed_correction(measured_range, measured_speed=1507, true_speed=1503):
+def sound_speed_correction(
+    measured_range: float | list[float] | np.ndarray,
+    measured_speed: float = 1507,
+    true_speed: float = 1503,
+) -> float | np.ndarray:
     """Correct acoustic ranges for sound speed differences.
 
     Parameters
@@ -358,7 +360,12 @@ def sound_speed_correction(measured_range, measured_speed=1507, true_speed=1503)
     return np.array(measured_range) * true_speed / measured_speed
 
 
-def horizontal_range(slant_range, water_depth, release_height=1, transducer_depth=10):
+def horizontal_range(
+    slant_range: float | list[float] | np.ndarray,
+    water_depth: float,
+    release_height: float = 1,
+    transducer_depth: float = 10,
+) -> float | np.ndarray:
     """Calculate horizontal range from slant range and water depth.
 
     Parameters
@@ -382,7 +389,7 @@ def horizontal_range(slant_range, water_depth, release_height=1, transducer_dept
     return np.sqrt(np.array(slant_range) ** 2 - vertical_separation**2)
 
 
-def round_to_n(value, n=100):
+def round_to_n(value: float, n: int = 100) -> float:
     """Round value to nearest 1/n.
 
     Based on MATLAB r100.m function.

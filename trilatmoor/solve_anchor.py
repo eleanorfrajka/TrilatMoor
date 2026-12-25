@@ -54,8 +54,11 @@ def solve_anchor_position(
     horizontal_ranges = []
     positions = []
 
-    for i, (lat, lon, range_val) in enumerate(
-        zip(triang_data["latitudes"], triang_data["longitudes"], corrected_ranges)
+    for lat, lon, range_val in zip(
+        triang_data["latitudes"],
+        triang_data["longitudes"],
+        corrected_ranges,
+        strict=True,
     ):
         if range_val > 0:  # Skip anchor drop position (range = 0)
             h_range = horizontal_range(
@@ -68,7 +71,7 @@ def solve_anchor_position(
             positions.append((lon, lat))
 
     # Initial estimate: center of ship positions
-    lons, lats = zip(*positions)
+    lons, lats = zip(*positions, strict=True)
     lon0 = np.mean(lons)
     lat0 = np.mean(lats)
 
@@ -162,8 +165,8 @@ def _solve_trilateration(
     # Solve least squares: solution = (A^T A)^-1 A^T b
     try:
         solution = np.linalg.lstsq(A, b, rcond=None)[0]
-    except np.linalg.LinAlgError:
-        raise ValueError("Unable to solve trilateration - singular matrix")
+    except np.linalg.LinAlgError as err:
+        raise ValueError("Unable to solve trilateration - singular matrix") from err
 
     # Convert solution back to geographic coordinates
     delta_x, delta_y = solution
@@ -207,7 +210,7 @@ def _calculate_residuals(
     """
     residuals = []
 
-    for (lon, lat), measured_range in zip(positions, ranges):
+    for (lon, lat), measured_range in zip(positions, ranges, strict=True):
         calculated_distance, _, _ = vincenty_distance(lon, lat, anchor_lon, anchor_lat)
         residual = abs(calculated_distance - measured_range)
         residuals.append(residual)
@@ -221,7 +224,7 @@ def iterative_solve_anchor_position(
     measured_sound_speed: float = 1507,
     max_iterations: int = 2,
 ) -> dict:
-    """Iteratively solve anchor position with improved initial estimate.
+    """Solve anchor position repeatedly, until it changes by less than 10 cm.
 
     Based on the two-step approach in MATLAB f_run_anchor.m.
 
@@ -247,7 +250,7 @@ def iterative_solve_anchor_position(
     )
 
     # Iterate to improve solution
-    for iteration in range(max_iterations - 1):
+    for _ in range(max_iterations - 1):
         # Use previous solution as new starting point
         previous_solution = solution
 
