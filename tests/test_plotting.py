@@ -18,7 +18,6 @@ from trilatmoor import (
     query_depth_at_position,
     save_cropped_figure,
 )
-from trilatmoor.plotting import extract_survey_time_range
 
 BOUNDS = {"lon_bounds": (-29.5, -29.3), "lat_bounds": (65.4, 65.6)}
 
@@ -101,12 +100,14 @@ def test_load_ship_track_without_position_raises(tmp_path):
         load_ship_track_netcdf(str(path))
 
 
-def test_extract_survey_time_range(survey_path):
-    survey, _ = process_survey_file(survey_path("dsG1"))
-    start, end = extract_survey_time_range(survey)
-    assert start == datetime(2026, 5, 6, 16, 32, 42)
-    assert end == datetime(2026, 5, 6, 17, 55)
-    assert extract_survey_time_range({"times": []}) == (None, None)
+def test_ship_track_without_times_to_select_raises(tmp_path):
+    path = tmp_path / "numeric.nc"
+    xr.Dataset(
+        {"lat": ("time", [30.0, 30.1]), "lon": ("time", [-40.0, -40.1])},
+        coords={"time": [0.0, 1.0]},
+    ).to_netcdf(path)
+    with pytest.raises(ValueError, match="no times to select"):
+        load_ship_track_netcdf(str(path), time_start=datetime(2030, 1, 1))
 
 
 def test_plot_trilateration_survey(
@@ -143,7 +144,6 @@ def test_plot_without_title_legend_or_track_in_view(survey_path):
     assert "Ship track outside view" in [text.get_text() for text in ax.texts]
 
 
-@pytest.mark.xfail(strict=True, reason="circles leave out the sound speed correction")
 def test_range_circles_match_the_solution(make_survey):
     from trilatmoor import solve_anchor_position, vincenty_distance
 
@@ -170,14 +170,11 @@ def test_plot_multiple_surveys(survey_path, bathymetry_path, ship_track_path):
     assert "SIM1 - Anchor" in _labels(fig.axes[0])
 
 
-def test_plot_multiple_surveys_skips_a_failed_file(survey_path, tmp_path, capsys):
+def test_plot_multiple_surveys_with_a_bad_file_raises(survey_path, tmp_path):
     bad = tmp_path / "bad.txt"
     bad.write_text("Loc_name: bad\n")
-    _, results = plot_multiple_surveys([str(bad), survey_path("dsG1")])
-    assert [name for name, _, _ in results] == ["dsG1"]
-    assert "Error processing" in capsys.readouterr().out
-    with pytest.raises(ValueError, match="No valid survey data"):
-        plot_multiple_surveys([str(bad)])
+    with pytest.raises(ValueError, match="Missing required header fields"):
+        plot_multiple_surveys([survey_path("dsG1"), str(bad)])
 
 
 def test_plot_survey_grid(survey_path, bathymetry_path):

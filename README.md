@@ -2,8 +2,9 @@
 
 Python package for seafloor mooring trilateration using acoustic ranging.
 
-📘 Repository:
-👉 https://github.com/eleanorfrajka/TrilatMoor
+Documentation: https://trilatmoor.readthedocs.io
+
+Repository: https://github.com/eleanorfrajka/TrilatMoor
 
 ---
 
@@ -123,7 +124,7 @@ import trilatmoor
 triang_data, solution = trilatmoor.process_survey_file("survey.txt", sound_speed=1500)
 
 # Manual processing
-params, raw_data = trilatmoor.parse_survey_file("survey.txt")
+triang_data = trilatmoor.parse_triangulation_file("survey.txt")
 solution = trilatmoor.solve_anchor_position(triang_data, true_sound_speed=1500)
 ```
 
@@ -186,9 +187,9 @@ plt.show()
 ### Data Processing Workflow
 ```python
 # Step 1: Parse survey file
-params, raw_data = trilatmoor.parse_survey_file("survey.txt")
+triang_data = trilatmoor.parse_triangulation_file("survey.txt")
 
-# Step 2: Process into trilateration format
+# Step 2: Parse it and solve for the anchor position
 triang_data, solution = trilatmoor.process_survey_file("survey.txt")
 
 # Step 3: Plot results

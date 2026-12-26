@@ -27,7 +27,7 @@ Loc_name: dsG1
 | `Transducer_depth (m)` | yes | Depth of the ship's transducer below the sea surface (m) |
 | `Water_depth_anchor_launch (m)` | yes | Water depth at the anchor deployment site (m). Used for slant-to-horizontal range conversion. |
 | `Loc_name` | yes | Mooring identifier string; used as the output file base name |
-| `Sound_speed (m/s)` | no | Override for the measured sound speed used by the ship's acoustic system |
+| `Sound_speed (m/s)` | no | Sound speed of the water at the site; 1500 m/s if the line is missing |
 
 Header lines are parsed with a colon delimiter and can appear in any order
 before the `#` comment line that marks the start of the data section.
@@ -74,7 +74,10 @@ anchor (azimuthal coverage ≥ 180°, ideally ≥ 270°).
 Sound_speed (m/s): 1500
 ```
 
-If present, this value is used as the *measured* sound speed (the speed
-assumed by the ship's acoustic ranging system).  The *true* sound speed used
-to correct the ranges is set separately via `--sound-speed` on the command
-line or the `true_sound_speed` argument in the Python API.
+This is the sound speed of the water, for example from a CTD profile. The ranges
+are corrected from the speed the deck unit assumes (1507 m/s) to this value.
+`--sound-speed` on the command line, or `sound_speed` in `process_survey_file`,
+replaces the value in the file. Without either, 1500 m/s is used.
+
+The deck unit's speed cannot be set in the file or on the command line, only with
+the `measured_sound_speed` argument of `solve_anchor_position`.

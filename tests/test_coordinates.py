@@ -37,14 +37,12 @@ def test_vincenty_distance_same_point():
     assert vincenty_distance(-29.0, 65.0, -29.0, 65.0)[0] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="returns 0 m for points on one longitude")
 def test_vincenty_distance_same_longitude():
     distance, azimuth, _ = vincenty_distance(-29.0, 65.51, -29.0, 65.5)
     assert distance == pytest.approx(1115.0015557, abs=1e-5)
     assert azimuth == pytest.approx(180)
 
 
-@pytest.mark.xfail(strict=True, reason="backward azimuth is mirrored about north")
 def test_vincenty_distance_backward_azimuth():
     azimuth = vincenty_distance(-29.45, 65.5, -29.43, 65.51)[2]
     assert azimuth == pytest.approx(219.7081632, abs=1e-6)

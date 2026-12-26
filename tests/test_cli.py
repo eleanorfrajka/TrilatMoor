@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from trilatmoor import cli
+from trilatmoor import cli, load_ship_track_netcdf, plotting
 
 
 @pytest.fixture
@@ -115,6 +115,36 @@ def test_unreadable_bathymetry_is_left_out(
     assert code == 0
     assert capsys.readouterr().out.count("Could not load bathymetry") == 2
     assert (out / "multi_survey_grid.png").exists()
+
+
+def test_failed_survey_is_left_out_and_named(run_cli, survey_path, tmp_path, capsys):
+    bad, out = tmp_path / "bad.txt", tmp_path / "out"
+    bad.write_text("Loc_name: bad\n")
+    assert run_cli("--multi", bad, survey_path("dsG1"), "-o", out) == 1
+    assert f"left out because of errors: {bad}\n" in capsys.readouterr().out
+    summary = (out / "multi_survey_summary.txt").read_text()
+    assert "Processed 1 surveys" in summary
+    assert "dsG1" in summary
+
+
+@pytest.mark.parametrize("mode", ["-c", "--multi"])
+def test_time_interval_limits_the_ship_track(
+    mode, run_cli, survey_path, ship_track_path, tmp_path, capsys, monkeypatch
+):
+    # The track runs from 16:00 to 18:00, the fixes from 16:32:42 to 17:55.
+    lengths = []
+
+    def _load(*args, **kwargs):
+        track = load_ship_track_netcdf(*args, **kwargs)
+        lengths.append(len(track["time"]))
+        return track
+
+    monkeypatch.setattr(cli, "load_ship_track_netcdf", _load)
+    monkeypatch.setattr(plotting, "load_ship_track_netcdf", _load)
+    args = (mode, survey_path("dsG1"), "-o", tmp_path, "--ship-track", ship_track_path)
+    assert run_cli(*args, "--time-interval-hr", "0", "0") == 0
+    assert run_cli(*args) == 0
+    assert lengths == [84, 120]
 
 
 def test_failures_exit_with_one(run_cli, tmp_path, capsys):

@@ -10,7 +10,7 @@ Usage:
 import argparse
 import glob
 import sys
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import matplotlib
@@ -21,13 +21,12 @@ import matplotlib.pyplot as plt
 from . import (
     dec2deg,
     load_ship_track_netcdf,
-    plot_multiple_surveys,
+    plot_multiple_solutions,
     plot_survey_grid,
     plot_trilateration_survey,
     process_survey_file,
     query_depth_at_position,
 )
-from .plotting import extract_survey_time_range
 
 
 def _hemisphere(lon: float, lat: float) -> tuple:
@@ -215,15 +214,7 @@ def process_single_survey(
         if ship_track_path:
             print(f"Loading ship track from: {ship_track_path}")
             try:
-                time_start, time_end = None, None
-                if time_interval_hr is not None:
-                    survey_start, survey_end = extract_survey_time_range(triang_data)
-                    if survey_start and survey_end:
-                        time_start = survey_start + timedelta(hours=time_interval_hr[0])
-                        time_end = survey_end + timedelta(hours=time_interval_hr[1])
-                        print(
-                            f"Time filtering: {time_start} to {time_end} ({time_interval_hr[0]:+.0f} to {time_interval_hr[1]:+.0f} hours)"
-                        )
+                time_start, time_end = _track_limits([triang_data], time_interval_hr)
                 ship_track = load_ship_track_netcdf(
                     ship_track_path,
                     subsample_minutes=1,
@@ -231,8 +222,8 @@ def process_single_survey(
                     time_end=time_end,
                 )
                 print(f"Ship track loaded: {len(ship_track['lat'])} points")
-            except (OSError, TypeError, ValueError) as e:
-                print(f"Warning: Failed to load ship track: {e}")
+            except (OSError, TypeError, ValueError) as exc:
+                print(f"Warning: Failed to load ship track: {exc}")
 
         if save_png:
             print(f"Creating plot: {plot_file}")
@@ -258,14 +249,14 @@ def process_single_survey(
                 gebco_depth=gebco_depth,
             )
 
-        lat = solution["anchor_lat"]
-        lon = solution["anchor_lon"]
-        _, _, lat_str = dec2deg(abs(lat))
-        _, _, lon_str = dec2deg(abs(lon))
-        lon_hemi, lat_hemi = _hemisphere(lon, lat)
+        latitude = solution["anchor_lat"]
+        longitude = solution["anchor_lon"]
+        _, _, lat_str = dec2deg(abs(latitude))
+        _, _, lon_str = dec2deg(abs(longitude))
+        lon_hemi, lat_hemi = _hemisphere(longitude, latitude)
         print(f"\nResults for {triang_data['loc_name']}:")
         print(
-            f"  Position: {abs(lat):.6f}°{lat_hemi}, {abs(lon):.6f}°{lon_hemi} ({lat_str}{lat_hemi}, {lon_str}{lon_hemi})"
+            f"  Position: {abs(latitude):.6f}°{lat_hemi}, {abs(longitude):.6f}°{lon_hemi} ({lat_str}{lat_hemi}, {lon_str}{lon_hemi})"
         )
         if gebco_depth is not None:
             print(f"  GEBCO depth at anchor: {gebco_depth:.0f}m")
@@ -278,8 +269,8 @@ def process_single_survey(
 
         return True
 
-    except Exception as e:  # noqa: BLE001  # reported to the user, exit status 1
-        print(f"Error processing {input_file}: {e}")
+    except Exception as exc:  # noqa: BLE001  # reported to the user, exit status 1
+        print(f"Error processing {input_file}: {exc}")
         return False
 
 
@@ -293,6 +284,23 @@ def _quality_label(rms: float) -> str:
     return "Poor"
 
 
+def _track_limits(
+    surveys: list[dict], time_interval_hr: list[float] | None
+) -> tuple[datetime | None, datetime | None]:
+    """Return the start and end of the ship track to draw, None without an interval."""
+    if time_interval_hr is None:
+        return None, None
+    times = [tt for triang_data in surveys for tt in triang_data["times"]]
+    hours_before, hours_after = time_interval_hr
+    time_start = min(times) + timedelta(hours=hours_before)
+    time_end = max(times) + timedelta(hours=hours_after)
+    print(
+        f"Time filtering: {time_start} to {time_end} "
+        f"({hours_before:+.0f} to {hours_after:+.0f} hours)"
+    )
+    return time_start, time_end
+
+
 def process_multiple_surveys(
     input_files: list[str],
     output_dir: str = ".",
@@ -300,13 +308,15 @@ def process_multiple_surveys(
     sound_speed: float | None = None,
     bathy_dir: str | None = None,
     ship_track_path: str | None = None,
-    time_interval_hr: list[float] | None = None,  # noqa: ARG001  # not applied yet
+    time_interval_hr: list[float] | None = None,
     format: str = "all",
     figsize: list[float] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
 ) -> bool:
     """Process multiple survey files and write overview plot and summary.
+
+    A survey that cannot be processed is left out of the outputs and named at the end.
 
     Parameters
     ----------
@@ -337,7 +347,7 @@ def process_multiple_surveys(
     Returns
     -------
     bool
-        True if the outputs were written, False if an error was reported.
+        True if all surveys were processed, False if an error was reported.
 
     """
     try:
@@ -355,17 +365,37 @@ def process_multiple_surveys(
         base = output_name if output_name else "multi_survey"
         Path(output_dir).mkdir(parents=True, exist_ok=True)
 
-        # Overview plot (always computed to get survey_results; selectively saved)
+        survey_results = []
+        failed_paths = []
+        for survey_path in input_files:
+            try:
+                triang_data, solution = process_survey_file(survey_path, sound_speed)
+            except (OSError, ValueError) as exc:
+                print(f"Error processing {survey_path}: {exc}")
+                failed_paths.append(survey_path)
+            else:
+                survey_results.append((triang_data["loc_name"], triang_data, solution))
+        if not survey_results:
+            raise ValueError("No survey could be processed")
+
+        time_start, time_end = None, None
+        if ship_track_path:
+            time_start, time_end = _track_limits(
+                [triang_data for _, triang_data, _ in survey_results], time_interval_hr
+            )
+
+        # Overview plot
         plot_file = str(Path(output_dir) / f"{base}.png")
         overview_figsize = tuple(figsize) if figsize else (12, 8)
-        fig, survey_results = plot_multiple_surveys(
-            input_files,
+        fig = plot_multiple_solutions(
+            survey_results,
             bathymetry_path=bathy_dir,
             ship_track_path=ship_track_path,
-            sound_speed=sound_speed,
             figsize=overview_figsize,
             no_title=no_title,
             no_legend=no_legend,
+            time_start=time_start,
+            time_end=time_end,
         )
         generated_files = []
         if save_png:
@@ -402,13 +432,13 @@ def process_multiple_surveys(
                 )
                 f.write(f"{'-' * 70}\n")
                 for loc_name, _triang_data, solution in survey_results:
-                    lat = solution["anchor_lat"]
-                    lon = solution["anchor_lon"]
+                    latitude = solution["anchor_lat"]
+                    longitude = solution["anchor_lon"]
                     fallback = solution["fallback_distance"]
                     rms = solution["rms_residual"]
-                    lon_hemi, lat_hemi = _hemisphere(lon, lat)
-                    _, _, lat_str = dec2deg(abs(lat))
-                    _, _, lon_str = dec2deg(abs(lon))
+                    lon_hemi, lat_hemi = _hemisphere(longitude, latitude)
+                    _, _, lat_str = dec2deg(abs(latitude))
+                    _, _, lon_str = dec2deg(abs(longitude))
                     pos_str = f"{lat_str}{lat_hemi}, {lon_str}{lon_hemi}"
                     f.write(
                         f"{loc_name:<10} {pos_str:<30} {fallback:>9.0f} {rms:>7.1f} {_quality_label(rms):<9}\n"
@@ -421,11 +451,11 @@ def process_multiple_surveys(
         )
         print("-" * 65)
         for loc_name, _triang_data, solution in survey_results:
-            lat = solution["anchor_lat"]
-            lon = solution["anchor_lon"]
-            lon_hemi, lat_hemi = _hemisphere(lon, lat)
-            _, _, lat_str = dec2deg(abs(lat))
-            _, _, lon_str = dec2deg(abs(lon))
+            latitude = solution["anchor_lat"]
+            longitude = solution["anchor_lon"]
+            lon_hemi, lat_hemi = _hemisphere(longitude, latitude)
+            _, _, lat_str = dec2deg(abs(latitude))
+            _, _, lon_str = dec2deg(abs(longitude))
             pos_str = f"{lat_str}{lat_hemi}, {lon_str}{lon_hemi}"
             print(
                 f"{loc_name:<10} {pos_str:<30} {solution['fallback_distance']:>9.0f} "
@@ -433,10 +463,12 @@ def process_multiple_surveys(
             )
 
         print(f"\nFiles generated: {', '.join(generated_files)}")
-        return True
+        if failed_paths:
+            print(f"Surveys left out because of errors: {', '.join(failed_paths)}")
+        return not failed_paths
 
-    except Exception as e:  # noqa: BLE001  # reported to the user, exit status 1
-        print(f"Error processing multiple surveys: {e}")
+    except Exception as exc:  # noqa: BLE001  # reported to the user, exit status 1
+        print(f"Error processing multiple surveys: {exc}")
         return False
 
 

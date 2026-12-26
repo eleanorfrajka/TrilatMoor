@@ -9,7 +9,6 @@ from .plotting import (
     load_bathymetry_netcdf,
     load_bathymetry_netcdf_subsampled,
     load_ship_track_netcdf,
-    parse_survey_file,
     plot_multiple_solutions,
     plot_multiple_surveys,
     plot_survey_grid,
@@ -41,6 +40,5 @@ __all__ = [
     "plot_multiple_surveys",
     "plot_multiple_solutions",
     "process_survey_file",
-    "parse_survey_file",
     "query_depth_at_position",
 ]

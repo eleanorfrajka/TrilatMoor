@@ -28,7 +28,7 @@ dependencies = [
   "numpy>=1.23",
   "xarray>=2023.12.0",
 ]
-urls.documentation = "https://github.com/eleanorfrajka/TrilatMoor"
+urls.documentation = "https://trilatmoor.readthedocs.io"
 urls.homepage = "https://github.com/eleanorfrajka/TrilatMoor"
 urls.repository = "https://github.com/eleanorfrajka/TrilatMoor"
 
