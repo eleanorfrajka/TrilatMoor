@@ -34,7 +34,7 @@ $$d_v = H - h_r - h_t$$
 - *hᵣ* — release height above the seafloor (m)
 - *hₜ* — transducer depth below the sea surface (m)
 
-## 2. Geodetic distance
+## 2. Distance between positions
 
 All distances between ship fixes and the candidate anchor position are
 computed with **Vincenty's inverse formula** on the WGS-84 ellipsoid.  This

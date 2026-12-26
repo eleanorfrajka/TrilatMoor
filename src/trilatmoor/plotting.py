@@ -9,7 +9,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .utilities import vincenty_forward
+from .coordinates import dec2deg, vincenty_forward
+from .ranges import horizontal_range
 
 
 def query_depth_at_position(netcdf_path: str, lat: float, lon: float) -> float | None:
@@ -514,8 +515,6 @@ def plot_trilateration_survey(
     # Calculate plot bounds first — needed to load only the regional bathymetry subset
     import numpy as np
 
-    from .utilities import horizontal_range
-
     max_range = 0
     for range_val in triang_data["ranges"]:
         if range_val > 0:
@@ -778,8 +777,6 @@ def _plot_bathymetry(
 
 def _plot_range_circles(ax: plt.Axes, triang_data: dict) -> None:
     """Plot range circles around ship positions."""
-    from .utilities import horizontal_range
-
     # Get corrected horizontal ranges
     corrected_ranges = []
     ship_positions = []
@@ -836,8 +833,6 @@ def _generate_range_circle(
 
 def _add_position_labels(ax: plt.Axes, solution: dict) -> None:
     """Add position labels to the plot."""
-    from .utilities import dec2deg
-
     # Anchor position label
     anchor_lat = solution["anchor_lat"]
     anchor_lon = solution["anchor_lon"]
@@ -876,8 +871,6 @@ def _format_coordinate_ticks(
     x-axis labels 30° because longitude strings are wider than plain numbers.
     """
     from matplotlib.ticker import MaxNLocator
-
-    from .utilities import dec2deg
 
     def _coord_label(value: float, is_lon: bool) -> str:
         if value == 0:
@@ -1459,11 +1452,9 @@ def plot_survey_grid(
         )
 
         # Auto-bounds around anchor with margin from max range
-        from .utilities import horizontal_range as _horiz_range
-
         max_h = max(
             (
-                _horiz_range(
+                horizontal_range(
                     r,
                     triang_data["water_depth_anchor_launch"],
                     triang_data["release_height"],
@@ -1579,8 +1570,6 @@ def plot_multiple_surveys(
 
 def _plot_multi_range_circles(ax: plt.Axes, triang_data: dict, color: str) -> None:
     """Plot range circles around ship positions for one mooring in multi-plot context."""
-    from .utilities import horizontal_range
-
     # Get corrected horizontal ranges
     corrected_ranges = []
     ship_positions = []

@@ -5,7 +5,8 @@ Based on MATLAB solve_anchor.m using least-squares solution.
 
 import numpy as np
 
-from .utilities import horizontal_range, sound_speed_correction, vincenty_distance
+from .coordinates import vincenty_distance, vincenty_forward
+from .ranges import horizontal_range, sound_speed_correction
 
 
 def solve_anchor_position(
@@ -176,8 +177,6 @@ def _solve_trilateration(
     correction_azimuth = np.degrees(np.arctan2(delta_x, delta_y))
 
     # Apply correction to get final position
-    from .utilities import vincenty_forward
-
     anchor_lon, anchor_lat, _ = vincenty_forward(
         lon0, lat0, correction_azimuth, correction_dist
     )

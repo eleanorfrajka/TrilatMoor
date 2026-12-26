@@ -212,10 +212,11 @@ TrilatMoor/
 ├── src/trilatmoor/             # The package
 │   ├── __init__.py             # Package interface
 │   ├── cli.py                  # Command-line interface
+│   ├── coordinates.py          # Distances between positions, degrees and minutes
 │   ├── plotting.py             # Plotting functions
+│   ├── ranges.py               # Sound speed and horizontal range
 │   ├── read_dship.py           # Data reading functions
-│   ├── solve_anchor.py         # Trilateration solver
-│   └── utilities.py            # Utility functions
+│   └── solve_anchor.py         # Trilateration solver
 ├── docs/                       # Documentation (Sphinx)
 ├── examples/                   # Example scripts and output
 ├── notebooks/                  # Example notebook (dsG1)
