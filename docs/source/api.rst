@@ -37,7 +37,7 @@ Plotting — ``plotting``
              load_bathymetry_netcdf, load_bathymetry_netcdf_subsampled,
              load_ship_track_netcdf,
              query_depth_at_position,
-             process_survey_file, parse_survey_file,
+             process_survey_file,
              save_cropped_figure
    :undoc-members: False
    :show-inheritance:

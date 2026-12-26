@@ -9,7 +9,6 @@ from trilatmoor import (
     solve_anchor_position,
     vincenty_distance,
 )
-from trilatmoor.solve_anchor import iterative_solve_anchor_position
 
 
 def _position_error(solution, lat, lon):
@@ -79,12 +78,6 @@ def test_two_fixes_raise(make_survey):
         solve_anchor_position(make_survey(65.5, -29.4, (10, 130)))
 
 
-def test_iterative_solver_gives_the_same_position(survey_path):
-    survey = parse_triangulation_file(survey_path("dsG1"))
-    assert iterative_solve_anchor_position(survey) == solve_anchor_position(survey)
-
-
-@pytest.mark.xfail(strict=True, reason="a ship on the mean longitude is misplaced")
 def test_ship_on_the_mean_longitude(make_survey):
     survey = make_survey(65.501, -29.503, (0, 90, 180, 270))
     # Fractions of 1/64 degree, so that two ships are exactly on the mean longitude.
@@ -99,16 +92,20 @@ def test_ship_on_the_mean_longitude(make_survey):
     assert _position_error(solution, 65.501, -29.503) < 0.01
 
 
-@pytest.mark.xfail(strict=True, reason="longitudes are averaged across the dateline")
 def test_survey_across_the_dateline(make_survey):
     solution = solve_anchor_position(make_survey(65.5, 179.999, (10, 130, 250)))
     assert _position_error(solution, 65.5, 179.999) < 0.01
 
 
-@pytest.mark.filterwarnings("ignore:invalid value:RuntimeWarning")
-@pytest.mark.xfail(strict=True, reason="returns nan for a range shorter than the depth")
 def test_range_shorter_than_depth_raises(make_survey):
     survey = make_survey(65.5, -29.4, (10, 130, 250))
     survey["ranges"][2] = 900.0
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Range 2 is 898 m"):
+        solve_anchor_position(survey)
+
+
+def test_negative_water_depth_raises(make_survey):
+    survey = make_survey(65.5, -29.4, (10, 130, 250))
+    survey["water_depth_anchor_launch"] *= -1
+    with pytest.raises(ValueError, match="check the water depth"):
         solve_anchor_position(survey)

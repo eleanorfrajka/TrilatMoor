@@ -1,13 +1,14 @@
 """Sphinx configuration for trilatmoor documentation."""
 
 import datetime
+import importlib.metadata
 
 year = datetime.datetime.now(tz=datetime.timezone.utc).date().year
 
 project = "trilatmoor"
 author = "Eleanor Frajka-Williams"
 copyright = f"{year}, {author}"
-release = "0.1.0"
+release = importlib.metadata.version("trilatmoor")
 
 extensions = [
     "sphinx.ext.autodoc",

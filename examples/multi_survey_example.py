@@ -80,8 +80,8 @@ def main() -> None:
         try:
             triang_data, solution = process_survey_file(file_path)
             solutions.append((triang_data["loc_name"], triang_data, solution))
-        except (IndexError, KeyError, OSError, ValueError) as e:
-            print(f"Error processing {file_path}: {e}")
+        except (OSError, ValueError) as exc:
+            print(f"Error processing {file_path}: {exc}")
 
     if solutions:
         # Plot using pre-computed solutions

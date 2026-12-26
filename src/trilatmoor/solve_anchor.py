@@ -33,16 +33,17 @@ def solve_anchor_position(
     -------
     dict
         Solution with keys: 'anchor_lat', 'anchor_lon', 'fallback_distance',
-        'max_residual', 'rms_residual', 'residuals'
+        'max_residual', 'rms_residual', 'residuals', 'horizontal_ranges'
 
     Raises
     ------
     ValueError
-        If insufficient data for trilateration
+        If there are fewer than three ranges, the release is not below the transducer,
+        or a range is shorter than the vertical distance between them
 
     """
     # Count valid fixes (non-zero ranges)
-    valid_fixes = sum(1 for r in triang_data["ranges"] if r > 0)
+    valid_fixes = sum(1 for rr in triang_data["ranges"] if rr > 0)
     if valid_fixes < 3:
         raise ValueError("Need at least 3 position fixes for trilateration")
 
@@ -52,16 +53,32 @@ def solve_anchor_position(
     )
 
     # Convert to horizontal ranges
+    vertical_separation = (
+        triang_data["water_depth_anchor_launch"]
+        - triang_data["release_height"]
+        - triang_data["transducer_depth"]
+    )
+    if vertical_separation <= 0:
+        raise ValueError(
+            f"The release is {-vertical_separation:.0f} m above the transducer: check "
+            "the water depth, which is positive, and the other depths in the survey"
+        )
     horizontal_ranges = []
     positions = []
 
-    for lat, lon, range_val in zip(
+    for latitude, longitude, range_val in zip(
         triang_data["latitudes"],
         triang_data["longitudes"],
         corrected_ranges,
         strict=True,
     ):
         if range_val > 0:  # Skip anchor drop position (range = 0)
+            if range_val < vertical_separation:
+                raise ValueError(
+                    f"Range {len(positions) + 1} is {range_val:.0f} m after the sound "
+                    f"speed correction, shorter than the {vertical_separation:.0f} m "
+                    "between the transducer and the release"
+                )
             h_range = horizontal_range(
                 range_val,
                 triang_data["water_depth_anchor_launch"],
@@ -69,12 +86,14 @@ def solve_anchor_position(
                 triang_data["transducer_depth"],
             )
             horizontal_ranges.append(h_range)
-            positions.append((lon, lat))
+            positions.append((longitude, latitude))
 
-    # Initial estimate: center of ship positions
-    lons, lats = zip(*positions, strict=True)
-    lon0 = np.mean(lons)
-    lat0 = np.mean(lats)
+    # Initial estimate: center of ship positions. Longitudes are averaged as offsets
+    # from the first one, so that a survey can cross 180 degrees.
+    longitudes, latitudes = zip(*positions, strict=True)
+    lon_offsets = (np.array(longitudes) - longitudes[0] + 180) % 360 - 180
+    lon0 = longitudes[0] + np.mean(lon_offsets)
+    lat0 = np.mean(latitudes)
 
     # Solve using least squares approach
     anchor_lon, anchor_lat = _solve_trilateration(
@@ -104,6 +123,7 @@ def solve_anchor_position(
         "max_residual": max_residual,
         "rms_residual": rms_residual,
         "residuals": residuals.tolist(),
+        "horizontal_ranges": [float(rr) for rr in horizontal_ranges],
     }
 
 
@@ -215,59 +235,3 @@ def _calculate_residuals(
         residuals.append(residual)
 
     return np.array(residuals)
-
-
-def iterative_solve_anchor_position(
-    triang_data: dict,
-    true_sound_speed: float = 1503,
-    measured_sound_speed: float = 1507,
-    max_iterations: int = 2,
-) -> dict:
-    """Solve anchor position repeatedly, until it changes by less than 10 cm.
-
-    Based on the two-step approach in MATLAB f_run_anchor.m.
-
-    Parameters
-    ----------
-    triang_data : dict
-        Survey data
-    true_sound_speed : float
-        Actual sound speed (m/s)
-    measured_sound_speed : float
-        Transducer sound speed (m/s)
-    max_iterations : int
-        Maximum number of iterations (default 2)
-
-    Returns
-    -------
-    dict
-        Final solution after iterations
-
-    """
-    solution = solve_anchor_position(
-        triang_data, true_sound_speed, measured_sound_speed
-    )
-
-    # Iterate to improve solution
-    for _ in range(max_iterations - 1):
-        # Use previous solution as new starting point
-        previous_solution = solution
-
-        # Update initial estimate and re-solve
-        # This mimics the two-step approach in the MATLAB code
-        solution = solve_anchor_position(
-            triang_data, true_sound_speed, measured_sound_speed
-        )
-
-        # Check for convergence
-        position_change = vincenty_distance(
-            previous_solution["anchor_lon"],
-            previous_solution["anchor_lat"],
-            solution["anchor_lon"],
-            solution["anchor_lat"],
-        )[0]
-
-        if position_change < 0.1:  # Converged to within 10 cm
-            break
-
-    return solution

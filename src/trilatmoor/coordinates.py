@@ -57,7 +57,7 @@ def vincenty_distance(
         L = 2 * math.pi - L
 
     lambda_val = L
-    lambda_old = 0
+    lambda_old = math.inf
     itercount = 0
     # Initialize variables to handle early loop exit
     alpha = 0
@@ -132,7 +132,7 @@ def vincenty_distance(
     distance = b * A * (sigma - delta_sigma)
 
     # Calculate azimuths
-    if abs(lambda_val) < 1e-12:  # Same point
+    if sin_sigma == 0:  # Same point
         azimuth_forward = 0
         azimuth_backward = 180
     else:
@@ -148,7 +148,7 @@ def vincenty_distance(
         azimuth_forward = math.degrees(math.atan2(numer, denom)) % 360
 
         # Backward azimuth
-        numer = math.cos(U1) * math.sin(lambda_val)
+        numer = -math.cos(U1) * math.sin(lambda_val)
         denom = math.sin(U1) * math.cos(U2) - math.cos(U1) * math.sin(U2) * math.cos(
             lambda_val
         )
