@@ -9,7 +9,6 @@ on:
       - '**.ipynb'
       - 'tests/**'
       - 'pyproject.toml'
-      - 'requirements*.txt'
       - '.github/workflows/tests.yml'
 
 jobs:
@@ -29,6 +28,29 @@ jobs:
         ruff check .
         ruff format --check .
 
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+
+    - name: Build the wheel and install it in a clean environment
+      run: |
+        python -m pip install build
+        python -m build --wheel
+        python -m venv "$RUNNER_TEMP/clean"
+        "$RUNNER_TEMP/clean/bin/python" -m pip install dist/*.whl
+
+    - name: Solve the dsG1 survey outside the repository
+      working-directory: ${{ runner.temp }}
+      run: |
+        clean/bin/trilatmoor -c "$GITHUB_WORKSPACE/tests/surveys/dsG1_survey.txt" -o out
+        grep "65.589775°N, 29.462412°W" out/dsG1_anchorposition.txt
+
   job_mytests:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -44,14 +66,10 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
 
-    - name: Install dependencies
+    - name: Install trilatmoor and test dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements-dev.txt
-
-    - name: Install trilatmoor
-      run: |
-        python -m pip install -e . --no-deps --force-reinstall
+        pip install -e ".[test]"
 
     - name: Test with pytest
       if: ${{ !(matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12') }}

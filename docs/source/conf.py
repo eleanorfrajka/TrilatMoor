@@ -1,11 +1,5 @@
 """Sphinx configuration for trilatmoor documentation."""
 
-import sys
-from pathlib import Path
-
-# Make trilatmoor importable from the repo root
-sys.path.insert(0, str(Path("../..").resolve()))
-
 import datetime
 
 year = datetime.datetime.now(tz=datetime.timezone.utc).date().year

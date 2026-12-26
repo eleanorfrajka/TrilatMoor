@@ -43,10 +43,19 @@ Plotting — ``plotting``
    :show-inheritance:
 
 
-Utilities — ``utilities``
--------------------------
+Coordinates — ``coordinates``
+-----------------------------
 
-.. automodule:: trilatmoor.utilities
+.. automodule:: trilatmoor.coordinates
+   :members:
+   :undoc-members: False
+   :show-inheritance:
+
+
+Ranges — ``ranges``
+-------------------
+
+.. automodule:: trilatmoor.ranges
    :members:
    :undoc-members: False
    :show-inheritance:

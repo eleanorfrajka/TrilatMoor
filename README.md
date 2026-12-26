@@ -209,23 +209,21 @@ fig = trilatmoor.plot_multiple_solutions(all_results)
 
 ```
 TrilatMoor/
-├── examples/                   # Usage examples and sample data
-│   ├── data/                   # Example survey files
-│   ├── multi_survey_example.py # API examples
-│   └── process_ds_surveys.py   # Processing script
-├── scripts/                    # Dataset-specific processing scripts  
-├── trilatmoor/                 # Main Python package
+├── src/trilatmoor/             # The package
 │   ├── __init__.py             # Package interface
 │   ├── cli.py                  # Command-line interface
+│   ├── coordinates.py          # Distances between positions, degrees and minutes
 │   ├── plotting.py             # Plotting functions
-│   ├── read_dship.py           # Data reading utilities
-│   ├── solve_anchor.py         # Core trilateration algorithms
-│   └── utilities.py            # Utility functions
-├── tests/                      # Test suite
+│   ├── ranges.py               # Sound speed and horizontal range
+│   ├── read_dship.py           # Data reading functions
+│   └── solve_anchor.py         # Trilateration solver
+├── docs/                       # Documentation (Sphinx)
+├── examples/                   # Example scripts and output
+├── notebooks/                  # Example notebook (dsG1)
+├── tests/                      # Test suite and test surveys
 ├── LICENSE                     # MIT license
 ├── README.md                   # This file
-├── pyproject.toml              # Package configuration
-└── requirements.txt            # Dependencies
+└── pyproject.toml              # Package configuration and dependencies
 ```
 
 ---
@@ -237,8 +235,7 @@ Install in development mode:
 ```bash
 git clone https://github.com/eleanorfrajka/TrilatMoor.git
 cd TrilatMoor
-pip install -r requirements-dev.txt
-pip install -e .
+pip install -e ".[dev]"
 ```
 
 Run tests:

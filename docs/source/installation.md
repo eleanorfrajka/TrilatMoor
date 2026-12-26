@@ -4,9 +4,8 @@
 
 - Python ≥ 3.10
 - `numpy`
-- `scipy`
 - `matplotlib`
-- `xarray` — optional; required for loading NetCDF bathymetry and ship-track files
+- `xarray` and `netcdf4` (bathymetry and ship-track files)
 
 ## From source (recommended)
 
@@ -27,11 +26,10 @@ pip install trilatmoor
 ```bash
 git clone https://github.com/eleanorfrajka/TrilatMoor.git
 cd TrilatMoor
-pip install -r requirements-dev.txt
-pip install -e .
+pip install -e ".[dev]"
 ```
 
-The development requirements add `pytest`, `ruff`, and `codespell`.
+The `dev` extra adds `pytest`, `ruff`, `codespell` and the packages that build the documentation.
 
 ## Verifying the install
 
@@ -40,4 +38,4 @@ trilatmoor --help
 pytest
 ```
 
-All four tests should pass within a few seconds.
+`pytest` needs the development install.

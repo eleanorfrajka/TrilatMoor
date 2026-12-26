@@ -1,17 +1,13 @@
-"""Tests of the geodetic, range and coordinate functions."""
+"""Tests of the distance and coordinate functions."""
 
-import numpy as np
 import pytest
 
 from trilatmoor import (
     dec2deg,
     deg2dec,
-    horizontal_range,
-    sound_speed_correction,
     vincenty_distance,
     vincenty_forward,
 )
-from trilatmoor.utilities import round_to_n
 
 # (lat1, lon1, lat2, lon2, distance (m), forward azimuth (degrees)), WGS84,
 # computed with geographiclib 2.x, which uses a different algorithm (Karney 2013).
@@ -88,17 +84,3 @@ def test_dec2deg(decimal, degrees, minutes, text):
 
 def test_deg2dec_signs_must_match():
     assert deg2dec(-29, -27.0) == pytest.approx(-29.45)
-
-
-def test_sound_speed_correction():
-    corrected = sound_speed_correction([0, 1507], measured_speed=1507, true_speed=1490)
-    np.testing.assert_allclose(corrected, [0, 1490])
-
-
-def test_horizontal_range():
-    slant_range = np.hypot(700, 1000 - 7 - 10)
-    assert horizontal_range(slant_range, 1000, 7, 10) == pytest.approx(700)
-
-
-def test_round_to_n():
-    assert round_to_n(1.23456) == 1.23

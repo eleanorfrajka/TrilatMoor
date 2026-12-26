@@ -1,11 +1,10 @@
-"""Utilities for trilateration calculations including geodetic functions.
+"""Distances between positions, and conversion between degrees and minutes.
 
-Based on MATLAB m_map functions using Vincenty's algorithms for high accuracy.
+Distances are on the WGS84 ellipsoid, with Vincenty's algorithms as in the MATLAB
+m_map functions.
 """
 
 import math
-
-import numpy as np
 
 # WGS84 ellipsoid parameters
 WGS84_A = 6378137.0  # Semi-major axis (meters)
@@ -333,78 +332,3 @@ def deg2dec(degrees: float, minutes: float) -> float:
 
     """
     return degrees + minutes / 60
-
-
-def sound_speed_correction(
-    measured_range: float | list[float] | np.ndarray,
-    measured_speed: float = 1507,
-    true_speed: float = 1503,
-) -> float | np.ndarray:
-    """Correct acoustic ranges for sound speed differences.
-
-    Parameters
-    ----------
-    measured_range : float or array
-        Measured ranges in meters
-    measured_speed : float
-        Sound speed used by transducer (m/s), default 1507 m/s
-    true_speed : float
-        True sound speed (m/s), default 1503 m/s
-
-    Returns
-    -------
-    corrected_range : float or array
-        Range corrected for true sound speed
-
-    """
-    return np.array(measured_range) * true_speed / measured_speed
-
-
-def horizontal_range(
-    slant_range: float | list[float] | np.ndarray,
-    water_depth: float,
-    release_height: float = 1,
-    transducer_depth: float = 10,
-) -> float | np.ndarray:
-    """Calculate horizontal range from slant range and water depth.
-
-    Parameters
-    ----------
-    slant_range : float or array
-        Slant range measurements in meters
-    water_depth : float
-        Water depth at anchor position in meters
-    release_height : float
-        Height of release above seafloor in meters (default 1m)
-    transducer_depth : float
-        Depth of ship's transducer below surface in meters (default 10m)
-
-    Returns
-    -------
-    horizontal_range : float or array
-        Horizontal range in meters
-
-    """
-    vertical_separation = water_depth - release_height - transducer_depth
-    return np.sqrt(np.array(slant_range) ** 2 - vertical_separation**2)
-
-
-def round_to_n(value: float, n: int = 100) -> float:
-    """Round value to nearest 1/n.
-
-    Based on MATLAB r100.m function.
-
-    Parameters
-    ----------
-    value : float
-        Value to round
-    n : int
-        Rounding factor (default 100 for rounding to hundredths)
-
-    Returns
-    -------
-    rounded_value : float
-        Rounded value
-
-    """
-    return round(n * value) / n

@@ -4,6 +4,7 @@ This package provides tools for trilateration/triangulation of seafloor moorings
 using acoustic ranging from ship positions.
 """
 
+from .coordinates import dec2deg, deg2dec, vincenty_distance, vincenty_forward
 from .plotting import (
     load_bathymetry_netcdf,
     load_bathymetry_netcdf_subsampled,
@@ -17,16 +18,9 @@ from .plotting import (
     query_depth_at_position,
     save_cropped_figure,
 )
+from .ranges import horizontal_range, sound_speed_correction
 from .read_dship import parse_triangulation_file
 from .solve_anchor import solve_anchor_position
-from .utilities import (
-    dec2deg,
-    deg2dec,
-    horizontal_range,
-    sound_speed_correction,
-    vincenty_distance,
-    vincenty_forward,
-)
 
 __version__ = "0.1.0"
 __all__ = [
