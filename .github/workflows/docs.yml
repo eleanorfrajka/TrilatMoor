@@ -31,8 +31,7 @@ jobs:
     - name: Install trilatmoor and docs dependencies
       run: |
         python -m pip install --upgrade pip
-        python -m pip install -r requirements-dev.txt
-        python -m pip install -e .
+        python -m pip install -e ".[docs]"
 
     - name: Build documentation
       run: |
