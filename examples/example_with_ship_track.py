@@ -11,9 +11,9 @@ Required files:
 
 from trilatmoor import (
     dec2deg,
-    load_ship_track_netcdf,
-    parse_triangulation_file,
-    plot_trilateration_survey,
+    fig_survey,
+    read_ship_track,
+    read_survey,
     solve_anchor_position,
 )
 
@@ -27,7 +27,7 @@ OUTPUT_FIGURE = "figs/trilateration_with_track.png"
 def main() -> None:
     """Solve one survey and plot it with the ship track."""
     # Parse survey
-    triang_data = parse_triangulation_file(SURVEY_FILE)
+    triang_data = read_survey(SURVEY_FILE)
     print(f"Location: {triang_data['loc_name']}")
     print(f"Water depth: {triang_data['water_depth_anchor_launch']} m")
 
@@ -46,11 +46,11 @@ def main() -> None:
     print(f"RMS residual: {solution['rms_residual']:.1f} m")
 
     # Load ship track
-    ship_track = load_ship_track_netcdf(SHIP_TRACK_FILE, subsample_minutes=1)
+    ship_track = read_ship_track(SHIP_TRACK_FILE, subsample_minutes=1)
     print(f"\nShip track loaded: {len(ship_track['lat'])} points")
 
     # Plot with ship track
-    plot_trilateration_survey(
+    fig_survey(
         triang_data,
         solution,
         ship_track=ship_track,

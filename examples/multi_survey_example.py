@@ -4,18 +4,14 @@
 This example demonstrates how to:
 1. Process multiple survey files
 2. Plot them together on a single figure
-3. Use the clean trilatmoor API
+3. Compare sound speeds
 """
 
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-from trilatmoor import (
-    plot_multiple_solutions,
-    plot_multiple_surveys,
-    process_survey_file,
-)
+from trilatmoor import fig_surveys, process_survey_file, write_figure
 
 
 def main() -> None:
@@ -25,8 +21,8 @@ def main() -> None:
     if data_dir.exists():
         survey_files = [str(path) for path in sorted(data_dir.glob("*.txt"))]
     else:
-        # Use the single example file we included
-        survey_files = ["data/FC1_triangulation.txt"]
+        # The example survey, from the top folder of the repository
+        survey_files = ["tests/surveys/dsG1_survey.txt"]
 
     if not survey_files:
         print(
@@ -50,52 +46,30 @@ def main() -> None:
         print(f"RMS residual: {solution['rms_residual']:.1f}m")
         print(f"Fallback distance: {solution['fallback_distance']:.0f}m")
 
-    # Example 2: Multi-survey plot (wrapper function)
-    print("\n=== Example 2: Multi-Survey Plot (File-based wrapper) ===")
-    fig, survey_results = plot_multiple_surveys(
-        survey_files, figsize=(12, 8), colors=["red", "blue", "green", "orange"]
+    # Example 2: Figure of all surveys
+    print("\n=== Example 2: Figure of all surveys ===")
+    solutions = []
+    for survey_path in survey_files:
+        try:
+            triang_data, solution = process_survey_file(survey_path)
+        except (OSError, ValueError) as exc:
+            print(f"Error processing {survey_path}: {exc}")
+        else:
+            solutions.append((triang_data["loc_name"], triang_data, solution))
+
+    fig = fig_surveys(
+        solutions, figsize=(12, 8), colors=["red", "blue", "green", "orange"]
     )
+    write_figure(fig, "multi_survey_plot.png")
 
-    # Save the figure
-    output_file = "multi_survey_plot.png"
-    fig.savefig(output_file, dpi=300, bbox_inches="tight")
-    print(f"Plot saved as: {output_file}")
-
-    # Show summary
-    print(f"\nProcessed {len(survey_results)} surveys:")
-    for loc_name, _, solution in survey_results:
+    print(f"\nProcessed {len(solutions)} surveys:")
+    for loc_name, _, solution in solutions:
         print(
             f"  {loc_name}: RMS {solution['rms_residual']:.1f}m, "
             f"Fallback {solution['fallback_distance']:.0f}m"
         )
 
-    # Show the plot
     plt.show()
-
-    # Example 2b: Multi-survey plot (core function with pre-computed solutions)
-    print("\n=== Example 2b: Multi-Survey Plot (Pre-computed solutions) ===")
-    # Process files separately
-    solutions = []
-    for file_path in survey_files:
-        try:
-            triang_data, solution = process_survey_file(file_path)
-            solutions.append((triang_data["loc_name"], triang_data, solution))
-        except (OSError, ValueError) as exc:
-            print(f"Error processing {file_path}: {exc}")
-
-    if solutions:
-        # Plot using pre-computed solutions
-        fig = plot_multiple_solutions(
-            solutions,
-            figsize=(10, 6),
-            colors=["cyan", "magenta", "yellow", "black"],
-        )
-
-        output_file = "multi_solutions_plot.png"
-        fig.savefig(output_file, dpi=300, bbox_inches="tight")
-        print(f"Solutions plot saved as: {output_file}")
-
-        plt.show()
 
     # Example 3: Custom sound speed
     print("\n=== Example 3: Custom Sound Speed ===")

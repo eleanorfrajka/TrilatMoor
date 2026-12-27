@@ -85,7 +85,7 @@ print(f"Fallback distance: {solution['fallback_distance']:.0f} m")
 ```python
 import matplotlib.pyplot as plt
 
-fig = trilatmoor.plot_trilateration_survey(
+fig = trilatmoor.fig_survey(
     triang_data,
     solution,
     bathymetry="/data/GEBCO_2025.nc",  # optional
@@ -98,7 +98,7 @@ plt.close(fig)
 ### GEBCO depth at the anchor position
 
 ```python
-depth = trilatmoor.query_depth_at_position(
+depth = trilatmoor.read_water_depth(
     "/data/GEBCO_2025.nc",
     solution["anchor_lat"],
     solution["anchor_lon"],
@@ -109,15 +109,18 @@ print(f"GEBCO depth at anchor: {depth:.0f} m")
 ### Multi-survey overview
 
 ```python
-files = ["data/dsG1.txt", "data/dsG2.txt", "data/dsG3.txt"]
-fig, results = trilatmoor.plot_multiple_surveys(files)
+solutions = []
+for survey_path in ["survey1.txt", "survey2.txt"]:
+    triang_data, solution = trilatmoor.process_survey_file(survey_path)
+    solutions.append((triang_data["loc_name"], triang_data, solution))
+fig = trilatmoor.fig_surveys(solutions)
 ```
 
 ### Lower-level pipeline
 
 ```python
-from trilatmoor import parse_triangulation_file, solve_anchor_position
+from trilatmoor import read_survey, solve_anchor_position
 
-triang_data = parse_triangulation_file("survey.txt")
+triang_data = read_survey("survey.txt")
 solution = solve_anchor_position(triang_data, true_sound_speed=1500)
 ```
