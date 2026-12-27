@@ -7,6 +7,7 @@ import numpy as np
 
 from .coordinates import vincenty_distance, vincenty_forward
 from .ranges import horizontal_range, sound_speed_correction
+from .readers import read_survey
 
 
 def solve_anchor_position(
@@ -235,3 +236,32 @@ def _calculate_residuals(
         residuals.append(residual)
 
     return np.array(residuals)
+
+
+def process_survey_file(
+    survey_path: str, sound_speed: float | None = None
+) -> tuple[dict, dict]:
+    """Read a survey file and solve for the anchor position.
+
+    Parameters
+    ----------
+    survey_path : str
+        Path to the survey data file
+    sound_speed : float, optional
+        Sound speed of the water in m/s, instead of the value in the file
+
+    Returns
+    -------
+    triang_data : dict
+        Survey data
+    solution : dict
+        Trilateration solution
+
+    """
+    triang_data = read_survey(survey_path)
+    if sound_speed is None:
+        sound_speed = triang_data.get("sound_speed", 1500)
+
+    solution = solve_anchor_position(triang_data, true_sound_speed=sound_speed)
+
+    return triang_data, solution

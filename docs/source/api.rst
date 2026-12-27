@@ -10,10 +10,10 @@ here.
    :depth: 1
 
 
-Parsing — ``read_dship``
-------------------------
+Reading — ``readers``
+---------------------
 
-.. automodule:: trilatmoor.read_dship
+.. automodule:: trilatmoor.readers
    :members:
    :undoc-members: False
    :show-inheritance:
@@ -28,17 +28,11 @@ Solving — ``solve_anchor``
    :show-inheritance:
 
 
-Plotting — ``plotting``
------------------------
+Figures — ``plotters``
+----------------------
 
-.. automodule:: trilatmoor.plotting
-   :members: plot_trilateration_survey, plot_multiple_surveys,
-             plot_multiple_solutions, plot_survey_grid,
-             load_bathymetry_netcdf, load_bathymetry_netcdf_subsampled,
-             load_ship_track_netcdf,
-             query_depth_at_position,
-             process_survey_file,
-             save_cropped_figure
+.. automodule:: trilatmoor.plotters
+   :members: fig_survey, fig_surveys, fig_survey_grid, write_figure
    :undoc-members: False
    :show-inheritance:
 

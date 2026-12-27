@@ -1,5 +1,5 @@
 ---
-name: "🐛 Bug Report / 💡 Feature Request"
+name: "Bug Report / Feature Request"
 about: "Report a bug or suggest an improvement for the trilatmoor project"
 title: "[Bug] <brief description>" or "[Feature] <brief description>"
 labels: []

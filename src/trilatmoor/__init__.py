@@ -5,21 +5,15 @@ using acoustic ranging from ship positions.
 """
 
 from .coordinates import dec2deg, deg2dec, vincenty_distance, vincenty_forward
-from .plotting import (
-    load_bathymetry_netcdf,
-    load_bathymetry_netcdf_subsampled,
-    load_ship_track_netcdf,
-    plot_multiple_solutions,
-    plot_multiple_surveys,
-    plot_survey_grid,
-    plot_trilateration_survey,
-    process_survey_file,
-    query_depth_at_position,
-    save_cropped_figure,
-)
+from .plotters import fig_survey, fig_survey_grid, fig_surveys, write_figure
 from .ranges import horizontal_range, sound_speed_correction
-from .read_dship import parse_triangulation_file
-from .solve_anchor import solve_anchor_position
+from .readers import (
+    read_bathymetry,
+    read_ship_track,
+    read_survey,
+    read_water_depth,
+)
+from .solve_anchor import process_survey_file, solve_anchor_position
 
 __version__ = "0.1.0"
 __all__ = [
@@ -30,15 +24,13 @@ __all__ = [
     "deg2dec",
     "sound_speed_correction",
     "horizontal_range",
-    "parse_triangulation_file",
-    "plot_trilateration_survey",
-    "plot_survey_grid",
-    "save_cropped_figure",
-    "load_bathymetry_netcdf",
-    "load_bathymetry_netcdf_subsampled",
-    "load_ship_track_netcdf",
-    "plot_multiple_surveys",
-    "plot_multiple_solutions",
     "process_survey_file",
-    "query_depth_at_position",
+    "read_survey",
+    "read_bathymetry",
+    "read_ship_track",
+    "read_water_depth",
+    "fig_survey",
+    "fig_surveys",
+    "fig_survey_grid",
+    "write_figure",
 ]

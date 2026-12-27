@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 
 from trilatmoor import (
-    parse_triangulation_file,
     process_survey_file,
+    read_survey,
     solve_anchor_position,
     vincenty_distance,
 )
@@ -56,7 +56,7 @@ def test_sound_speeds_are_applied(make_survey):
 
 
 def test_water_depth_changes_residuals_not_position(survey_path):
-    survey = parse_triangulation_file(survey_path("dsG1"))
+    survey = read_survey(survey_path("dsG1"))
     before = solve_anchor_position(survey)
     survey["water_depth_anchor_launch"] -= 50
     after = solve_anchor_position(survey)

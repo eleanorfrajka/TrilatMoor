@@ -8,7 +8,7 @@ Repository: https://github.com/eleanorfrajka/TrilatMoor
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Installation
 
@@ -43,12 +43,16 @@ print(
 )
 
 # Plot multiple surveys
-fig, results = trilatmoor.plot_multiple_surveys(["survey1.txt", "survey2.txt"])
+solutions = []
+for survey_path in ["survey1.txt", "survey2.txt"]:
+    triang_data, solution = trilatmoor.process_survey_file(survey_path)
+    solutions.append((triang_data["loc_name"], triang_data, solution))
+fig = trilatmoor.fig_surveys(solutions)
 ```
 
 ---
 
-## 📋 Command Line Interface
+## Command Line Interface
 
 The `trilatmoor` command provides a complete CLI for processing survey data:
 
@@ -64,7 +68,7 @@ trilatmoor --config SURVEY_FILE --output OUTPUT_NAME [OPTIONS]
 
 **Example:**
 ```bash
-trilatmoor -c examples/data/FC1_triangulation.txt -o FC1_results
+trilatmoor -c tests/surveys/dsG1_survey.txt -o dsG1_results
 ```
 
 ### Multi-Survey Processing
@@ -88,7 +92,6 @@ trilatmoor --multi data/dsG1_survey.txt data/dsG2_survey.txt -o G_series
 | `--sound-speed SPEED` | Override sound speed (m/s) |
 | `--bathy-dir DIR` | Directory containing bathymetry files |
 | `--bathy-source SOURCE` | Bathymetry source: `gebco2025`, `gebco2023`, `etopo`, `auto` |
-| `--bathy-file FILE` | Specific bathymetry NetCDF file |
 | `--ship-track FILE` | Ship track NetCDF file to overlay on plots |
 | `--time-interval-hr START END` | Time window around survey (hours). Default: `-12 12` |
 
@@ -107,12 +110,12 @@ trilatmoor -c survey.txt -o results --ship-track ship_data.nc
 trilatmoor -c survey.txt -o results --ship-track ship_data.nc --time-interval-hr -2 2
 
 # Complete example with all options
-trilatmoor -c survey.txt -o results --bathy-file GEBCO_2025.nc --ship-track ship_data.nc --sound-speed 1485
+trilatmoor -c survey.txt -o results --bathy-dir bathymetry --ship-track ship_data.nc --sound-speed 1485
 ```
 
 ---
 
-## 🐍 Python API
+## Python API
 
 ### Core Functions
 
@@ -124,27 +127,24 @@ import trilatmoor
 triang_data, solution = trilatmoor.process_survey_file("survey.txt", sound_speed=1500)
 
 # Manual processing
-triang_data = trilatmoor.parse_triangulation_file("survey.txt")
+triang_data = trilatmoor.read_survey("survey.txt")
 solution = trilatmoor.solve_anchor_position(triang_data, true_sound_speed=1500)
 ```
 
 #### Plotting Functions
 ```python
 # Single survey plot
-fig = trilatmoor.plot_trilateration_survey(triang_data, solution)
+fig = trilatmoor.fig_survey(triang_data, solution)
 
-# Multiple surveys (from files)
-fig, results = trilatmoor.plot_multiple_surveys(["survey1.txt", "survey2.txt"])
-
-# Multiple surveys (from computed results)
+# Several surveys, each with its name, data and solution
 solutions = [(name1, data1, sol1), (name2, data2, sol2)]
-fig = trilatmoor.plot_multiple_solutions(solutions)
+fig = trilatmoor.fig_surveys(solutions)
 ```
 
 #### Ship Track Functions
 ```python
 # Load ship track with 1-minute subsampling
-ship_track = trilatmoor.load_ship_track_netcdf("ship_data.nc", subsample_minutes=1)
+ship_track = trilatmoor.read_ship_track("ship_data.nc", subsample_minutes=1)
 
 # Load ship track with time filtering
 from datetime import datetime, timedelta
@@ -152,12 +152,12 @@ from datetime import datetime, timedelta
 survey_time = datetime(2026, 5, 6, 17, 0)  # Survey time
 start_time = survey_time - timedelta(hours=12)
 end_time = survey_time + timedelta(hours=12)
-ship_track = trilatmoor.load_ship_track_netcdf(
+ship_track = trilatmoor.read_ship_track(
     "ship_data.nc", time_start=start_time, time_end=end_time
 )
 
 # Plot with ship track
-fig = trilatmoor.plot_trilateration_survey(triang_data, solution, ship_track=ship_track)
+fig = trilatmoor.fig_survey(triang_data, solution, ship_track=ship_track)
 ```
 
 ### Complete Example
@@ -175,10 +175,10 @@ print(f"Fallback: {solution['fallback_distance']:.0f}m")
 print(f"RMS residual: {solution['rms_residual']:.1f}m")
 
 # Load ship track data
-ship_track = trilatmoor.load_ship_track_netcdf("ship_data.nc", subsample_minutes=1)
+ship_track = trilatmoor.read_ship_track("ship_data.nc", subsample_minutes=1)
 
 # Create plot with bathymetry and ship track
-fig = trilatmoor.plot_trilateration_survey(
+fig = trilatmoor.fig_survey(
     triang_data, solution, ship_track=ship_track, bathymetry="bathymetry/GEBCO_2025.nc"
 )
 plt.show()
@@ -186,14 +186,14 @@ plt.show()
 
 ### Data Processing Workflow
 ```python
-# Step 1: Parse survey file
-triang_data = trilatmoor.parse_triangulation_file("survey.txt")
+# Step 1: Read survey file
+triang_data = trilatmoor.read_survey("survey.txt")
 
-# Step 2: Parse it and solve for the anchor position
+# Step 2: Read it and solve for the anchor position
 triang_data, solution = trilatmoor.process_survey_file("survey.txt")
 
 # Step 3: Plot results
-fig = trilatmoor.plot_trilateration_survey(triang_data, solution)
+fig = trilatmoor.fig_survey(triang_data, solution)
 
 # Step 4: Multi-survey analysis
 all_results = []
@@ -201,12 +201,12 @@ for file in survey_files:
     data, sol = trilatmoor.process_survey_file(file)
     all_results.append((data["loc_name"], data, sol))
 
-fig = trilatmoor.plot_multiple_solutions(all_results)
+fig = trilatmoor.fig_surveys(all_results)
 ```
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 TrilatMoor/
@@ -214,9 +214,9 @@ TrilatMoor/
 │   ├── __init__.py             # Package interface
 │   ├── cli.py                  # Command-line interface
 │   ├── coordinates.py          # Distances between positions, degrees and minutes
-│   ├── plotting.py             # Plotting functions
+│   ├── plotters.py             # Figures
 │   ├── ranges.py               # Sound speed and horizontal range
-│   ├── read_dship.py           # Data reading functions
+│   ├── readers.py              # Survey, ship track and bathymetry files
 │   └── solve_anchor.py         # Trilateration solver
 ├── docs/                       # Documentation (Sphinx)
 ├── examples/                   # Example scripts and output
@@ -229,7 +229,7 @@ TrilatMoor/
 
 ---
 
-## 🔧 Development Setup
+## Development Setup
 
 Install in development mode:
 
@@ -247,7 +247,7 @@ pytest
 
 ---
 
-## 📊 Survey Data Format
+## Survey Data Format
 
 Survey data files should contain:
 
@@ -273,7 +273,7 @@ Sound_speed (m/s): 1503
 
 ---
 
-## 🌊 Bathymetry Support
+## Bathymetry Support
 
 The package supports bathymetry visualization from NetCDF files:
 
@@ -289,14 +289,14 @@ trilatmoor -c survey.txt -o results --bathy-dir bathymetry --bathy-source gebco2
 
 **API usage:**
 ```python
-fig = trilatmoor.plot_trilateration_survey(
+fig = trilatmoor.fig_survey(
     triang_data, solution, bathymetry="bathymetry/GEBCO_2025.nc"
 )
 ```
 
 ---
 
-## 🎯 Algorithm
+## Algorithm
 
 The package implements acoustic trilateration using algorithms originally developed in MATLAB:
 
@@ -316,13 +316,13 @@ The Python implementation maintains compatibility with the original MATLAB workf
 
 ---
 
-## 📄 License
+## License
 
 MIT License - see [LICENSE](LICENSE) file.
 
 ---
 
-## 🎓 Citation
+## Citation
 
 If you use this package in your research, please cite:
 
@@ -340,7 +340,7 @@ The Python package is based on original MATLAB code for mooring trilateration de
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Please open an issue or pull request on GitHub.
 

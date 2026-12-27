@@ -20,13 +20,14 @@ import matplotlib.pyplot as plt
 
 from . import (
     dec2deg,
-    load_ship_track_netcdf,
-    plot_multiple_solutions,
-    plot_survey_grid,
-    plot_trilateration_survey,
+    fig_survey,
+    fig_survey_grid,
+    fig_surveys,
     process_survey_file,
-    query_depth_at_position,
+    read_ship_track,
+    read_water_depth,
 )
+from .plotters import _quality_label
 
 
 def _hemisphere(lon: float, lat: float) -> tuple:
@@ -67,15 +68,7 @@ def write_anchor_position_file(
         f.write(f"  RMS residual error: {solution['rms_residual']:.1f} m\n\n")
 
         # Quality assessment
-        rms = solution["rms_residual"]
-        if rms < 10:
-            quality = "Excellent"
-        elif rms < 50:
-            quality = "Good"
-        elif rms < 100:
-            quality = "Fair"
-        else:
-            quality = "Poor"
+        quality = _quality_label(solution["rms_residual"])
         f.write(f"  Overall quality: {quality}\n\n")
 
         f.write("Individual Fix Residuals:\n")
@@ -195,7 +188,7 @@ def process_single_survey(
         # Look up GEBCO depth at the trilaterated anchor position
         gebco_depth = None
         if bathy_dir:
-            gebco_depth = query_depth_at_position(
+            gebco_depth = read_water_depth(
                 bathy_dir, solution["anchor_lat"], solution["anchor_lon"]
             )
             if gebco_depth is not None:
@@ -215,7 +208,7 @@ def process_single_survey(
             print(f"Loading ship track from: {ship_track_path}")
             try:
                 time_start, time_end = _track_limits([triang_data], time_interval_hr)
-                ship_track = load_ship_track_netcdf(
+                ship_track = read_ship_track(
                     ship_track_path,
                     subsample_minutes=1,
                     time_start=time_start,
@@ -227,7 +220,7 @@ def process_single_survey(
 
         if save_png:
             print(f"Creating plot: {plot_file}")
-            fig = plot_trilateration_survey(
+            fig = fig_survey(
                 triang_data,
                 solution,
                 ship_track=ship_track,
@@ -274,14 +267,21 @@ def process_single_survey(
         return False
 
 
-def _quality_label(rms: float) -> str:
-    if rms < 10:
-        return "Excellent"
-    if rms < 50:
-        return "Good"
-    if rms < 100:
-        return "Fair"
-    return "Poor"
+def _summary_row(loc_name: str, solution: dict) -> str:
+    """Return the line of the ``--multi`` summary table for one survey."""
+    latitude = solution["anchor_lat"]
+    longitude = solution["anchor_lon"]
+    rms = solution["rms_residual"]
+    longitude_hemisphere, latitude_hemisphere = _hemisphere(longitude, latitude)
+    _, _, latitude_text = dec2deg(abs(latitude))
+    _, _, longitude_text = dec2deg(abs(longitude))
+    position = (
+        f"{latitude_text}{latitude_hemisphere}, {longitude_text}{longitude_hemisphere}"
+    )
+    return (
+        f"{loc_name:<10} {position:<30} {solution['fallback_distance']:>9.0f} "
+        f"{rms:>7.1f} {_quality_label(rms)}"
+    )
 
 
 def _track_limits(
@@ -387,7 +387,7 @@ def process_multiple_surveys(
         # Overview plot
         plot_file = str(Path(output_dir) / f"{base}.png")
         overview_figsize = tuple(figsize) if figsize else (12, 8)
-        fig = plot_multiple_solutions(
+        fig = fig_surveys(
             survey_results,
             bathymetry_path=bathy_dir,
             ship_track_path=ship_track_path,
@@ -408,7 +408,7 @@ def process_multiple_surveys(
         if save_grid:
             grid_file = str(Path(output_dir) / f"{base}_grid.png")
             print(f"Creating grid figure: {grid_file}")
-            fig_grid = plot_survey_grid(
+            fig_grid = fig_survey_grid(
                 survey_results,
                 bathymetry_path=bathy_dir,
                 figsize=tuple(figsize) if figsize else None,
@@ -418,6 +418,11 @@ def process_multiple_surveys(
             fig_grid.savefig(grid_file, dpi=300, bbox_inches="tight")
             plt.close(fig_grid)
             generated_files.append(grid_file)
+
+        summary_rows = [
+            _summary_row(loc_name, solution)
+            for loc_name, _triang_data, solution in survey_results
+        ]
 
         # Summary file
         summary_file = str(Path(output_dir) / f"{base}_summary.txt")
@@ -431,18 +436,7 @@ def process_multiple_surveys(
                     f"{'Location':<10} {'Position':<30} {'Fallback':>9} {'RMS':>7} {'Quality':<9}\n"
                 )
                 f.write(f"{'-' * 70}\n")
-                for loc_name, _triang_data, solution in survey_results:
-                    latitude = solution["anchor_lat"]
-                    longitude = solution["anchor_lon"]
-                    fallback = solution["fallback_distance"]
-                    rms = solution["rms_residual"]
-                    lon_hemi, lat_hemi = _hemisphere(longitude, latitude)
-                    _, _, lat_str = dec2deg(abs(latitude))
-                    _, _, lon_str = dec2deg(abs(longitude))
-                    pos_str = f"{lat_str}{lat_hemi}, {lon_str}{lon_hemi}"
-                    f.write(
-                        f"{loc_name:<10} {pos_str:<30} {fallback:>9.0f} {rms:>7.1f} {_quality_label(rms):<9}\n"
-                    )
+                f.writelines(f"{row}\n" for row in summary_rows)
             generated_files.append(summary_file)
 
         # Console summary table
@@ -450,17 +444,8 @@ def process_multiple_surveys(
             f"\n{'Location':<10} {'Position':<30} {'Fallback':>9} {'RMS':>7} {'Quality'}"
         )
         print("-" * 65)
-        for loc_name, _triang_data, solution in survey_results:
-            latitude = solution["anchor_lat"]
-            longitude = solution["anchor_lon"]
-            lon_hemi, lat_hemi = _hemisphere(longitude, latitude)
-            _, _, lat_str = dec2deg(abs(latitude))
-            _, _, lon_str = dec2deg(abs(longitude))
-            pos_str = f"{lat_str}{lat_hemi}, {lon_str}{lon_hemi}"
-            print(
-                f"{loc_name:<10} {pos_str:<30} {solution['fallback_distance']:>9.0f} "
-                f"{solution['rms_residual']:>7.1f} {_quality_label(solution['rms_residual'])}"
-            )
+        for row in summary_rows:
+            print(row)
 
         print(f"\nFiles generated: {', '.join(generated_files)}")
         if failed_paths:

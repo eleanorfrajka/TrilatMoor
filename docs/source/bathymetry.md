@@ -45,11 +45,11 @@ Recognised `--bathy-source` values and the filename patterns they match:
 
 ## Python API usage
 
-Pass the path string directly to `plot_trilateration_survey`; the function
+Pass the path string directly to `fig_survey`; the function
 loads only the regional subset needed for the plot:
 
 ```python
-fig = trilatmoor.plot_trilateration_survey(
+fig = trilatmoor.fig_survey(
     triang_data,
     solution,
     bathymetry="/data/GEBCO_2025.nc",
@@ -60,32 +60,32 @@ Pre-load the regional subset (useful when plotting many surveys from the same
 area):
 
 ```python
-bathy = trilatmoor.load_bathymetry_netcdf(
+bathy = trilatmoor.read_bathymetry(
     "/data/GEBCO_2025.nc",
-    lon_bounds=(-30, -28),
-    lat_bounds=(65, 67),
+    longitude_bounds=(-30, -28),
+    latitude_bounds=(65, 67),
 )
-fig = trilatmoor.plot_trilateration_survey(triang_data, solution, bathymetry=bathy)
+fig = trilatmoor.fig_survey(triang_data, solution, bathymetry=bathy)
 ```
 
 Query depth at a single point:
 
 ```python
-depth = trilatmoor.query_depth_at_position(
+depth = trilatmoor.read_water_depth(
     "/data/GEBCO_2025.nc",
-    lat=65.590,
-    lon=-29.462,
+    latitude=65.590,
+    longitude=-29.462,
 )
 ```
 
 ## Memory and performance
 
 Loading a global GEBCO file into memory (~2 GB) is unnecessary and slow.
-When a path string is passed, `plot_trilateration_survey` automatically loads
+When a path string is passed, `fig_survey` automatically loads
 only the regional subset around the survey area (0.5° margin) using xarray
 lazy evaluation, so only the relevant data pages are read from disk.
 
-`query_depth_at_position` is even more efficient: it reads only the coordinate
+`read_water_depth` is even more efficient: it reads only the coordinate
 arrays and a single grid cell.
 
 ## Isobath levels

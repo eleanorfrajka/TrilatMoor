@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from trilatmoor import cli, load_ship_track_netcdf, plotting
+from trilatmoor import cli, plotters, read_ship_track
 
 
 @pytest.fixture
@@ -134,13 +134,13 @@ def test_time_interval_limits_the_ship_track(
     # The track runs from 16:00 to 18:00, the fixes from 16:32:42 to 17:55.
     lengths = []
 
-    def _load(*args, **kwargs):
-        track = load_ship_track_netcdf(*args, **kwargs)
+    def _read(*args, **kwargs):
+        track = read_ship_track(*args, **kwargs)
         lengths.append(len(track["time"]))
         return track
 
-    monkeypatch.setattr(cli, "load_ship_track_netcdf", _load)
-    monkeypatch.setattr(plotting, "load_ship_track_netcdf", _load)
+    monkeypatch.setattr(cli, "read_ship_track", _read)
+    monkeypatch.setattr(plotters, "read_ship_track", _read)
     args = (mode, survey_path("dsG1"), "-o", tmp_path, "--ship-track", ship_track_path)
     assert run_cli(*args, "--time-interval-hr", "0", "0") == 0
     assert run_cli(*args) == 0
