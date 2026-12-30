@@ -1,6 +1,7 @@
 """Tests of the ``trilatmoor`` command."""
 
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -39,6 +40,9 @@ def test_single_survey(
     assert "Fallback distance: 220 m" in text
     assert "RMS residual error: 65.3 m" in text
     assert "GEBCO depth at anchor: 912 m" in text
+    assert "(95 %): 52 m toward 153° and opposite, 36 m across" in text
+    assert "Check: the ranges imply a depth 41 m greater" in text
+    assert "Three ranges" not in text
 
 
 @pytest.mark.parametrize(
@@ -63,6 +67,37 @@ def test_sound_speed_option_replaces_the_file_value(run_cli, survey_path, tmp_pa
         "RMS residual error: 65.3 m"
         not in (tmp_path / "1520_anchorposition.txt").read_text()
     )
+
+
+def test_assumed_errors_are_options(run_cli, survey_path, tmp_path):
+    errors = ["--range-error", 10, "--ship-position-error", 40]
+    for mode in ("-c", "--multi"):
+        assert run_cli(mode, survey_path("dsG1"), "-o", tmp_path, *errors) == 0
+    text = (tmp_path / "dsG1_anchorposition.txt").read_text()
+    assert "(95 %): 104 m" in text
+    assert "10 m in range, 40 m in ship position" in text
+    assert " 104 " in (tmp_path / "multi_survey_summary.txt").read_text()
+
+
+def test_depth_of_each_release_is_written(run_cli, survey_path, tmp_path):
+    lines = Path(survey_path("SIM1")).read_text().splitlines()
+    lines[-3:] = [
+        f"{line} {name}" for line, name in zip(lines[-3:], "ABA", strict=True)
+    ]
+    lines.append("2030/01/01 13:20:00 2206 30 00.089 -40 -00.582")
+    (tmp_path / "a.txt").write_text("\n".join(lines))
+    arguments = ["-c", tmp_path / "a.txt", "-o", tmp_path, "--format", "txt"]
+    assert run_cli(*arguments) == 0
+    text = (tmp_path / "SIM1_anchorposition.txt").read_text()
+    for name in ("A", "B", "without a serial number"):
+        assert f"from release {name}: " in text
+
+
+def test_three_ranges_are_pointed_out(run_cli, survey_path, tmp_path):
+    assert run_cli("-c", survey_path("SIM1"), "-o", tmp_path, "--format", "txt") == 0
+    text = (tmp_path / "SIM1_anchorposition.txt").read_text()
+    assert "Three ranges leave no check" in text
+    assert "Check:" not in text
 
 
 def test_several_surveys(run_cli, survey_path, tmp_path):
@@ -162,13 +197,6 @@ def test_resolve_bathymetry(bathymetry_path, tmp_path, capsys):
     assert cli._resolve_bathy(str(tmp_path), "etopo") is None
     assert "Available: ['GEBCO_2025.nc']" in capsys.readouterr().out
     assert cli._resolve_bathy(str(tmp_path / "absent")) is None
-
-
-@pytest.mark.parametrize(
-    "rms, label", [(5, "Excellent"), (20, "Good"), (70, "Fair"), (200, "Poor")]
-)
-def test_quality_label(rms, label):
-    assert cli._quality_label(rms) == label
 
 
 @pytest.mark.parametrize(

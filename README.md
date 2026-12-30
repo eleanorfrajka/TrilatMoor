@@ -90,6 +90,8 @@ trilatmoor --multi data/dsG1_survey.txt data/dsG2_survey.txt -o G_series
 | Option | Description |
 |--------|-------------|
 | `--sound-speed SPEED` | Override sound speed (m/s) |
+| `--range-error M` | Assumed error of a range in m, one standard deviation. Default: `5` |
+| `--ship-position-error M` | Assumed error of a ship position in m, one standard deviation. Default: `20` |
 | `--bathy-dir DIR` | Directory containing bathymetry files |
 | `--bathy-source SOURCE` | Bathymetry source: `gebco2025`, `gebco2023`, `etopo`, `auto` |
 | `--ship-track FILE` | Ship track NetCDF file to overlay on plots |
@@ -172,6 +174,7 @@ triang_data, solution = trilatmoor.process_survey_file("survey.txt")
 print(f"Location: {triang_data['loc_name']}")
 print(f"Position: {solution['anchor_lat']:.6f}°N, {solution['anchor_lon']:.6f}°W")
 print(f"Fallback: {solution['fallback_distance']:.0f}m")
+print(f"Uncertainty (95 %): {solution['position_uncertainty']:.0f}m")
 print(f"RMS residual: {solution['rms_residual']:.1f}m")
 
 # Load ship track data
@@ -267,7 +270,7 @@ Sound_speed (m/s): 1503
 
 **Format:**
 - Header with survey parameters
-- Data lines: `date time range latitude_deg latitude_min longitude_deg longitude_min`
+- Data lines: `date time range latitude_deg latitude_min longitude_deg longitude_min`, then optionally the serial number of the release
 - Range = 0 indicates deployment position
 - Coordinates in degrees and decimal minutes
 

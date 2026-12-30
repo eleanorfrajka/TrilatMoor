@@ -76,7 +76,28 @@ centroid of all ship positions):
 See [Interpreting results](interpreting-results.md) for guidance on what
 these numbers mean in practice.
 
-## 5. Survey geometry
+## 5. Position uncertainty
+
+Each fix gives one equation, with *pᵢ* the horizontal distance from the anchor to
+the ship:
+
+$$s_i^2 = p_i^2 + d_v^2$$
+
+The solver takes differences between these equations, so *d_v* cancels and the
+position does not depend on the water depth. Half of each equation has the variance
+
+$$\sigma_i^2 = s_i^2 \sigma_s^2 + p_i^2 \sigma_p^2$$
+
+where *σₛ* is the range error and *σₚ* the ship position error. These variances are
+followed through the least-squares solution, which gives the covariance matrix of the
+position. Its axes, multiplied by √(−2 ln 0.05) = 2.45, are the half-axes of the 95 %
+ellipse.
+
+The mean of *sᵢ² − pᵢ²* gives the vertical separation, and so the water depth, that
+fits the ranges best. The spread around the mean shows how well the ranges agree; with
+three fixes it is always zero.
+
+## 6. Survey geometry
 
 A well-conditioned survey requires:
 - At least **three** non-zero range fixes.

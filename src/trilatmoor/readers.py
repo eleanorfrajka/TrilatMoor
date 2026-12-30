@@ -41,6 +41,7 @@ def read_survey(survey_path: str) -> dict:
         2030/01/01 13:00:00 2206   30 00.089 -40 -00.582
 
     The ``Sound_speed`` line is optional. It is the sound speed of the water.
+    A line with a range can end with the serial number of the release that answered.
 
     Parameters
     ----------
@@ -52,7 +53,8 @@ def read_survey(survey_path: str) -> dict:
     dict
         Parsed triangulation data with keys: 'loc_name', 'release_height',
         'transducer_depth', 'water_depth_anchor_launch', 'times', 'ranges',
-        'latitudes', 'longitudes', and 'sound_speed' if the file gives it
+        'latitudes', 'longitudes', and 'sound_speed' and 'release_serial_numbers' if the
+        file gives them; a line without a serial number has '' there
 
     Raises
     ------
@@ -67,6 +69,7 @@ def read_survey(survey_path: str) -> dict:
     ranges = []
     latitudes = []
     longitudes = []
+    serial_numbers = []
 
     for line_number, text in enumerate(Path(survey_path).read_text().splitlines(), 1):
         line = text.strip()
@@ -83,7 +86,7 @@ def read_survey(survey_path: str) -> dict:
         if not times and not line[0].isdigit():
             continue  # Header text that is not used
 
-        # Fix: date time range lat_deg lat_min lon_deg lon_min
+        # Fix: date time range lat_deg lat_min lon_deg lon_min [serial_number]
         parts = line.split()
         if len(parts) < 7:
             raise ValueError(
@@ -100,6 +103,7 @@ def read_survey(survey_path: str) -> dict:
         ranges.append(slant_range)
         latitudes.append(lat_deg + lat_min / 60)
         longitudes.append(lon_deg + lon_min / 60)
+        serial_numbers.append(parts[7] if len(parts) > 7 else "")
 
     missing_fields = [ff for ff in REQUIRED_FIELDS if ff not in header]
     if missing_fields:
@@ -110,6 +114,8 @@ def read_survey(survey_path: str) -> dict:
     triang_data = {ff.lower(): header[ff] for ff in REQUIRED_FIELDS}
     if "Sound_speed" in header:
         triang_data["sound_speed"] = header["Sound_speed"]
+    if any(serial_numbers):
+        triang_data["release_serial_numbers"] = serial_numbers
     return triang_data | {
         "times": times,
         "ranges": ranges,
