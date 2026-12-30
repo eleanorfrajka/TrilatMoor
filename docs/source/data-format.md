@@ -35,10 +35,10 @@ before the `#` comment line that marks the start of the data section.
 ## Data lines
 
 Each non-blank, non-comment line after the `#` header contains seven
-space-separated fields:
+space-separated fields, and optionally an eighth:
 
 ```
-YYYY/MM/DD HH:MM:SS  RANGE  LAT_DEG  LAT_MIN  LON_DEG  LON_MIN
+YYYY/MM/DD HH:MM:SS  RANGE  LAT_DEG  LAT_MIN  LON_DEG  LON_MIN  [SERIAL_NUMBER]
 ```
 
 | Field | Description |
@@ -49,6 +49,7 @@ YYYY/MM/DD HH:MM:SS  RANGE  LAT_DEG  LAT_MIN  LON_DEG  LON_MIN
 | `LAT_MIN` | Decimal minutes of latitude, same sign as `LAT_DEG`. |
 | `LON_DEG` | Whole degrees of longitude. **Negative = West.** |
 | `LON_MIN` | Decimal minutes of longitude, same sign as `LON_DEG`. |
+| `SERIAL_NUMBER` | Optional. Serial number of the release that answered, without spaces. The results then give the implied depth for each release. |
 
 The sign convention for the degrees field carries the hemisphere:
 `-29 -27.47` means 29°27.47′W.  Eastern hemisphere longitudes use a positive

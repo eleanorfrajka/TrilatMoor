@@ -42,6 +42,14 @@ def test_sound_speed_is_read(survey_path):
     assert read_survey(survey_path("dsG1"))["sound_speed"] == 1490
 
 
+def test_release_serial_numbers_are_read(survey_path, tmp_path):
+    assert "release_serial_numbers" not in read_survey(survey_path("dsG1"))
+    path = _edit(
+        survey_path("dsG1"), tmp_path / "a.txt", "-29 -27.0447", "-29 -27.0447 1234"
+    )
+    assert read_survey(path)["release_serial_numbers"] == ["", "1234", "", "", ""]
+
+
 def test_header_value_without_a_number_raises(survey_path, tmp_path):
     path = _edit(survey_path("dsG1"), tmp_path / "a.txt", ": 1490", ": fast")
     with pytest.raises(ValueError, match="Line 5 has no number"):

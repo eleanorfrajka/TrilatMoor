@@ -27,12 +27,22 @@ from . import (
     read_ship_track,
     read_water_depth,
 )
-from .plotters import _quality_label
+from .solve_anchor import RANGE_ERROR, SHIP_POSITION_ERROR
 
 
 def _hemisphere(lon: float, lat: float) -> tuple:
-    """Return (lon_hemi, lat_hemi) strings for a coordinate pair."""
+    """Return (longitude_hemisphere, latitude_hemisphere) strings for a coordinate pair."""
     return ("E" if lon >= 0 else "W", "N" if lat >= 0 else "S")
+
+
+def _format_position(latitude: float, longitude: float) -> str:
+    """Return a position in degrees and decimal minutes with hemisphere letters."""
+    longitude_hemisphere, latitude_hemisphere = _hemisphere(longitude, latitude)
+    _, _, latitude_text = dec2deg(abs(latitude))
+    _, _, longitude_text = dec2deg(abs(longitude))
+    return (
+        f"{latitude_text}{latitude_hemisphere}, {longitude_text}{longitude_hemisphere}"
+    )
 
 
 def write_anchor_position_file(
@@ -43,13 +53,10 @@ def write_anchor_position_file(
     gebco_depth: float | None = None,
 ) -> None:
     """Write anchor position results to a text file."""
-    lat = solution["anchor_lat"]
-    lon = solution["anchor_lon"]
+    latitude = solution["anchor_lat"]
+    longitude = solution["anchor_lon"]
 
-    # Convert to degrees/minutes
-    _, _, lat_str = dec2deg(abs(lat))
-    _, _, lon_str = dec2deg(abs(lon))
-    lon_hemi, lat_hemi = _hemisphere(lon, lat)
+    longitude_hemisphere, latitude_hemisphere = _hemisphere(longitude, latitude)
 
     with Path(output_path).open("w") as f:
         f.write("Trilatmoor Anchor Position Results\n")
@@ -58,18 +65,29 @@ def write_anchor_position_file(
 
         f.write("Final Anchor Position:\n")
         f.write(
-            f"  Decimal degrees: {abs(lat):.6f}°{lat_hemi}, {abs(lon):.6f}°{lon_hemi}\n"
+            f"  Decimal degrees: {abs(latitude):.6f}°{latitude_hemisphere}, {abs(longitude):.6f}°{longitude_hemisphere}\n"
         )
-        f.write(f"  Degrees/minutes: {lat_str}{lat_hemi}, {lon_str}{lon_hemi}\n\n")
+        f.write(f"  Degrees/minutes: {_format_position(latitude, longitude)}\n\n")
 
-        f.write("Survey Quality:\n")
+        f.write(
+            "Position uncertainty (95 %): "
+            f"{solution['position_uncertainty']:.0f} m toward "
+            f"{solution['position_uncertainty_azimuth']:03.0f}° and opposite, "
+            f"{solution['position_uncertainty_across']:.0f} m across\n"
+        )
+        f.write(
+            f"  Assumed errors: {solution['range_error']:g} m in range, "
+            f"{solution['ship_position_error']:g} m in ship position "
+            "(one standard deviation)\n"
+        )
+        if len(solution["residuals"]) == 3:
+            f.write("  Three ranges leave no check: a wrong one cannot be detected\n")
+        f.writelines(f"  Check: {text}\n" for text in solution["warnings"])
+
+        f.write("\nSurvey Quality:\n")
         f.write(f"  Fallback distance: {solution['fallback_distance']:.0f} m\n")
         f.write(f"  Max residual error: {solution['max_residual']:.1f} m\n")
         f.write(f"  RMS residual error: {solution['rms_residual']:.1f} m\n\n")
-
-        # Quality assessment
-        quality = _quality_label(solution["rms_residual"])
-        f.write(f"  Overall quality: {quality}\n\n")
 
         f.write("Individual Fix Residuals:\n")
         for i, residual in enumerate(solution["residuals"]):
@@ -79,6 +97,10 @@ def write_anchor_position_file(
         f.write(
             f"  Water depth at launch: {triang_data['water_depth_anchor_launch']} m\n"
         )
+        f.write(f"  Depth implied by the ranges: {solution['implied_depth']:.0f} m\n")
+        for serial_number, water_depth in solution["release_depths"].items():
+            name = serial_number or "without a serial number"
+            f.write(f"    from release {name}: {water_depth:.0f} m\n")
         if gebco_depth is not None:
             f.write(f"  GEBCO depth at anchor: {gebco_depth:.0f} m\n")
         f.write(f"  Release height: {triang_data['release_height']} m\n")
@@ -138,6 +160,8 @@ def process_single_survey(
     figsize: list[float] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
+    range_error: float = RANGE_ERROR,
+    ship_position_error: float = SHIP_POSITION_ERROR,
 ) -> bool:
     """Process a single survey file and write a plot and anchor position file.
 
@@ -167,6 +191,8 @@ def process_single_survey(
         Omit the figure title.
     no_legend : bool
         Omit the figure legend.
+    range_error, ship_position_error : float
+        Assumed errors in meters, one standard deviation.
 
     Returns
     -------
@@ -183,7 +209,9 @@ def process_single_survey(
         save_png = format in ("all", "png")
         save_txt = format in ("all", "txt")
         print(f"Processing {input_file}...")
-        triang_data, solution = process_survey_file(input_file, sound_speed)
+        triang_data, solution = process_survey_file(
+            input_file, sound_speed, range_error, ship_position_error
+        )
 
         # Look up GEBCO depth at the trilaterated anchor position
         gebco_depth = None
@@ -244,17 +272,18 @@ def process_single_survey(
 
         latitude = solution["anchor_lat"]
         longitude = solution["anchor_lon"]
-        _, _, lat_str = dec2deg(abs(latitude))
-        _, _, lon_str = dec2deg(abs(longitude))
-        lon_hemi, lat_hemi = _hemisphere(longitude, latitude)
+        longitude_hemisphere, latitude_hemisphere = _hemisphere(longitude, latitude)
         print(f"\nResults for {triang_data['loc_name']}:")
         print(
-            f"  Position: {abs(latitude):.6f}°{lat_hemi}, {abs(longitude):.6f}°{lon_hemi} ({lat_str}{lat_hemi}, {lon_str}{lon_hemi})"
+            f"  Position: {abs(latitude):.6f}°{latitude_hemisphere}, {abs(longitude):.6f}°{longitude_hemisphere} ({_format_position(latitude, longitude)})"
         )
         if gebco_depth is not None:
             print(f"  GEBCO depth at anchor: {gebco_depth:.0f}m")
         print(f"  Fallback: {solution['fallback_distance']:.0f}m")
+        print(f"  Uncertainty (95 %): {solution['position_uncertainty']:.0f}m")
         print(f"  RMS residual: {solution['rms_residual']:.1f}m")
+        for text in solution["warnings"]:
+            print(f"  Check: {text}")
         generated = [
             f for f, flag in [(plot_file, save_png), (pos_file, save_txt)] if flag
         ]
@@ -269,18 +298,11 @@ def process_single_survey(
 
 def _summary_row(loc_name: str, solution: dict) -> str:
     """Return the line of the ``--multi`` summary table for one survey."""
-    latitude = solution["anchor_lat"]
-    longitude = solution["anchor_lon"]
-    rms = solution["rms_residual"]
-    longitude_hemisphere, latitude_hemisphere = _hemisphere(longitude, latitude)
-    _, _, latitude_text = dec2deg(abs(latitude))
-    _, _, longitude_text = dec2deg(abs(longitude))
-    position = (
-        f"{latitude_text}{latitude_hemisphere}, {longitude_text}{longitude_hemisphere}"
-    )
+    position = _format_position(solution["anchor_lat"], solution["anchor_lon"])
     return (
         f"{loc_name:<10} {position:<30} {solution['fallback_distance']:>9.0f} "
-        f"{rms:>7.1f} {_quality_label(rms)}"
+        f"{solution['rms_residual']:>7.1f} {solution['position_uncertainty']:>11.0f}  "
+        f"{'; '.join(solution['warnings'])}"
     )
 
 
@@ -313,6 +335,8 @@ def process_multiple_surveys(
     figsize: list[float] | None = None,
     no_title: bool = False,
     no_legend: bool = False,
+    range_error: float = RANGE_ERROR,
+    ship_position_error: float = SHIP_POSITION_ERROR,
 ) -> bool:
     """Process multiple survey files and write overview plot and summary.
 
@@ -343,6 +367,8 @@ def process_multiple_surveys(
         Omit figure titles.
     no_legend : bool
         Omit figure legends.
+    range_error, ship_position_error : float
+        Assumed errors in meters, one standard deviation.
 
     Returns
     -------
@@ -369,7 +395,9 @@ def process_multiple_surveys(
         failed_paths = []
         for survey_path in input_files:
             try:
-                triang_data, solution = process_survey_file(survey_path, sound_speed)
+                triang_data, solution = process_survey_file(
+                    survey_path, sound_speed, range_error, ship_position_error
+                )
             except (OSError, ValueError) as exc:
                 print(f"Error processing {survey_path}: {exc}")
                 failed_paths.append(survey_path)
@@ -419,6 +447,10 @@ def process_multiple_surveys(
             plt.close(fig_grid)
             generated_files.append(grid_file)
 
+        summary_header = (
+            f"{'Location':<10} {'Position':<30} {'Fallback':>9} {'RMS':>7} "
+            f"{'Uncertainty':>11}  Check"
+        )
         summary_rows = [
             _summary_row(loc_name, solution)
             for loc_name, _triang_data, solution in survey_results
@@ -432,18 +464,14 @@ def process_multiple_surveys(
                 f.write("Trilatmoor Multi-Survey Results\n")
                 f.write("===============================\n\n")
                 f.write(f"Processed {len(survey_results)} surveys:\n\n")
-                f.write(
-                    f"{'Location':<10} {'Position':<30} {'Fallback':>9} {'RMS':>7} {'Quality':<9}\n"
-                )
-                f.write(f"{'-' * 70}\n")
+                f.write(f"{summary_header}\n")
+                f.write(f"{'-' * 77}\n")
                 f.writelines(f"{row}\n" for row in summary_rows)
             generated_files.append(summary_file)
 
         # Console summary table
-        print(
-            f"\n{'Location':<10} {'Position':<30} {'Fallback':>9} {'RMS':>7} {'Quality'}"
-        )
-        print("-" * 65)
+        print(f"\n{summary_header}")
+        print("-" * 77)
         for row in summary_rows:
             print(row)
 
@@ -503,6 +531,23 @@ Examples:
         "--sound-speed",
         type=float,
         help="Override sound speed in m/s (default: use file value or 1500)",
+    )
+
+    parser.add_argument(
+        "--range-error",
+        type=float,
+        default=RANGE_ERROR,
+        metavar="M",
+        help="Assumed error of a range in m, one standard deviation (default: %(default)s)",
+    )
+
+    parser.add_argument(
+        "--ship-position-error",
+        type=float,
+        default=SHIP_POSITION_ERROR,
+        metavar="M",
+        help="Assumed error of a ship position in m, one standard deviation "
+        "(default: %(default)s)",
     )
 
     parser.add_argument(
@@ -597,6 +642,8 @@ Examples:
             figsize=args.figsize,
             no_title=args.no_title,
             no_legend=args.no_legend,
+            range_error=args.range_error,
+            ship_position_error=args.ship_position_error,
         )
     elif args.multi:
         success = process_multiple_surveys(
@@ -611,6 +658,8 @@ Examples:
             figsize=args.figsize,
             no_title=args.no_title,
             no_legend=args.no_legend,
+            range_error=args.range_error,
+            ship_position_error=args.ship_position_error,
         )
 
     if success:

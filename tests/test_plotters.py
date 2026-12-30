@@ -1,5 +1,6 @@
 """Tests of the survey figures."""
 
+import numpy as np
 import pytest
 
 from trilatmoor import (
@@ -9,6 +10,7 @@ from trilatmoor import (
     process_survey_file,
     read_bathymetry,
     read_ship_track,
+    vincenty_distance,
     write_figure,
 )
 
@@ -90,7 +92,30 @@ def test_fig_survey_grid(survey_path, bathymetry_path):
     solutions = [(name, *process_survey_file(survey_path(name))) for name in names]
     fig = fig_survey_grid(solutions, bathymetry_path=bathymetry_path)
     assert [ax.get_title() for ax in fig.axes[1:]] == names
-    assert "RMS: 65.3 m" in fig.axes[1].texts[-1].get_text()
+    text = fig.axes[1].texts[-1].get_text()
+    assert "Uncertainty (95 %): 52 m" in text
+    assert "Check: the ranges imply" in text
+
+
+def test_uncertainty_ellipse(survey_path):
+    survey, solution = process_survey_file(survey_path("dsG1"))
+    ax = fig_survey(survey, solution).axes[0]
+    distances, azimuths = [], []
+    for longitude, latitude in ax.patches[0].get_xy():
+        distance, azimuth, _ = vincenty_distance(
+            solution["anchor_lon"], solution["anchor_lat"], longitude, latitude
+        )
+        distances.append(distance)
+        azimuths.append(azimuth % 180)
+    longest = solution["position_uncertainty"]
+    assert max(distances) == pytest.approx(longest, rel=1e-3)
+    assert min(distances) == pytest.approx(
+        solution["position_uncertainty_across"], rel=1e-2
+    )
+    assert azimuths[np.argmax(distances)] == pytest.approx(
+        solution["position_uncertainty_azimuth"], abs=0.1
+    )
+    assert "Check: the ranges imply" in ax.get_title()
 
 
 def test_no_solutions_raise():

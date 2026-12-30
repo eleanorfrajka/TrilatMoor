@@ -3,6 +3,7 @@
 Based on MATLAB f_run_anchor.m plotting functionality.
 """
 
+import textwrap
 from datetime import datetime
 from pathlib import Path
 
@@ -141,6 +142,8 @@ def fig_survey(
     # Plot range circles and ship positions
     draw_range_circles(ax, triang_data, solution)
 
+    draw_position_uncertainty(ax, solution, label="Position uncertainty (95 %)")
+
     # Plot anchor positions
     ax.plot(
         deploy_longitude,
@@ -196,8 +199,12 @@ def fig_survey(
             )
         else:
             title2 = f"Water depth: {water_depth:.0f}m, Release height: {release_height:.0f}m, Transducer: {transducer_depth:.0f}m"
-        title3 = f"Max error: {solution['max_residual']:.1f}m, RMS error: {solution['rms_residual']:.1f}m"
-        ax.set_title(f"{title1}\n{title2}\n{title3}", pad=20)
+        title3 = (
+            f"Position uncertainty (95 %): {solution['position_uncertainty']:.0f} m, "
+            f"RMS residual: {solution['rms_residual']:.1f} m"
+        )
+        warnings = [f"Check: {text}" for text in solution["warnings"]]
+        ax.set_title("\n".join([title1, title2, title3, *warnings]), pad=20)
 
     # Format axis ticks to degrees/minutes
     _format_coordinate_ticks(ax)
@@ -390,6 +397,28 @@ def draw_range_circles(
             linewidth=1,
             alpha=alpha,
         )
+
+
+def draw_position_uncertainty(
+    ax: plt.Axes, solution: dict, *, color: str = "red", label: str | None = None
+) -> None:
+    """Fill the ellipse that holds the anchor with 95 % probability."""
+    angles = np.linspace(0, 2 * np.pi, 72)
+    along = solution["position_uncertainty"] * np.cos(angles)
+    across = solution["position_uncertainty_across"] * np.sin(angles)
+    azimuths = solution["position_uncertainty_azimuth"] + np.degrees(
+        np.arctan2(across, along)
+    )
+    longitudes, latitudes, _ = zip(
+        *(
+            vincenty_forward(
+                solution["anchor_lon"], solution["anchor_lat"], azimuth, distance
+            )
+            for azimuth, distance in zip(azimuths, np.hypot(along, across), strict=True)
+        ),
+        strict=True,
+    )
+    ax.fill(longitudes, latitudes, color=color, alpha=0.25, linewidth=0, label=label)
 
 
 def _generate_range_circle(
@@ -646,6 +675,7 @@ def draw_surveys(
 
         # Plot range circles and ship positions
         draw_range_circles(ax, triang_data, solution, color=color, alpha=0.4)
+        draw_position_uncertainty(ax, solution, color=color)
 
         # Plot deployment location
         deploy_latitude = triang_data["latitudes"][0]
@@ -770,6 +800,7 @@ def fig_survey_grid(
         color = colors[ii % len(colors)]
 
         draw_range_circles(ax, triang_data, solution, color=color, alpha=0.4)
+        draw_position_uncertainty(ax, solution, color=color, label="95 %")
 
         deploy_latitude = triang_data["latitudes"][0]
         deploy_longitude = triang_data["longitudes"][0]
@@ -809,12 +840,16 @@ def fig_survey_grid(
         ax.set_ylim(south, north)
         ax.set_aspect(1.0 / np.cos(np.radians(anchor_latitude)))
 
-        rms = solution["rms_residual"]
-        fallback = solution["fallback_distance"]
+        text = [
+            f"Uncertainty (95 %): {solution['position_uncertainty']:.0f} m",
+            f"RMS residual: {solution['rms_residual']:.1f} m",
+            f"Fallback: {solution['fallback_distance']:.0f} m",
+            *(textwrap.fill(f"Check: {tt}", 30) for tt in solution["warnings"]),
+        ]
         ax.text(
             0.02,
             0.98,
-            f"RMS: {rms:.1f} m\nFallback: {fallback:.0f} m\nQuality: {_quality_label(rms)}",
+            "\n".join(text),
             transform=ax.transAxes,
             verticalalignment="top",
             fontsize=8,
@@ -830,14 +865,3 @@ def fig_survey_grid(
 
     plt.tight_layout()
     return fig
-
-
-def _quality_label(rms: float) -> str:
-    """Return the quality of a solution from its RMS residual in meters."""
-    if rms < 10:
-        return "Excellent"
-    if rms < 50:
-        return "Good"
-    if rms < 100:
-        return "Fair"
-    return "Poor"

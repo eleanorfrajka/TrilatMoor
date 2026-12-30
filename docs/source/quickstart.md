@@ -13,7 +13,7 @@ This creates:
 
 - `results/dsG1.png` — map with range circles, anchor position marker, and
   (optionally) bathymetry isobaths
-- `results/dsG1_anchorposition.txt` — anchor position, quality metrics, and
+- `results/dsG1_anchorposition.txt` — anchor position, its uncertainty, and
   survey parameters
 
 ### Adding bathymetry
@@ -44,6 +44,8 @@ survey file; ±12 h is the default.
 | `-o / --output-directory` | `.` | Directory for output files |
 | `--output` | survey `Loc_name` | Base filename (no extension) |
 | `--sound-speed` | — | True sound speed in m/s (overrides file value) |
+| `--range-error` | `5` | Assumed error of a range in m (one standard deviation) |
+| `--ship-position-error` | `20` | Assumed error of a ship position in m (one standard deviation) |
 | `--bathy-dir` | — | Directory containing bathymetry NetCDF files |
 | `--bathy-source` | `gebco2025` | `gebco2025`, `gebco2023`, `gebco`, `etopo`, `auto` |
 | `--ship-track` | — | Ship track NetCDF file |
@@ -76,6 +78,7 @@ import trilatmoor
 triang_data, solution = trilatmoor.process_survey_file("survey.txt")
 
 print(f"Anchor: {solution['anchor_lat']:.6f}°N, {solution['anchor_lon']:.6f}°W")
+print(f"Uncertainty (95 %): {solution['position_uncertainty']:.0f} m")
 print(f"RMS residual: {solution['rms_residual']:.1f} m")
 print(f"Fallback distance: {solution['fallback_distance']:.0f} m")
 ```
